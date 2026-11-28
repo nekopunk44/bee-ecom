@@ -2,6 +2,7 @@
 #include "platform/Endpoint.hpp"
 #include "platform/Json.hpp"
 #include "platform/Errors.hpp"
+#include <charconv>
 #include <regex>
 
 namespace bee::inventory {
@@ -9,6 +10,15 @@ namespace {
 bool uuid(const std::string& value) {
     static const std::regex pattern("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
     return std::regex_match(value, pattern);
+}
+
+long long integer(const std::string& input, long long fallback, long long min, long long max) {
+    if (input.empty()) return fallback;
+    long long value;
+    const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), value);
+    if (error != std::errc{} || end != input.data() + input.size() || value < min || value > max)
+        throw Error(400, "INVALID_FILTER", "Invalid page size or offset");
+    return value;
 }
 }
 
@@ -28,6 +38,16 @@ Json::Value Service::warehouses() const {
         ) ORDER BY code), '[]'::jsonb)::text AS document
         FROM warehouses
     )SQL");
+    return decode(rows[0]["document"].as<std::string>());
+}
+
+Json::Value Service::overview(const std::string& query, long long limit,
+                              long long offset) const {
+    if (query.size() > 120)
+        throw Error(400, "INVALID_FILTER", "The search text is too long");
+    const auto rows = db_->execSqlSync(
+        "SELECT admin_inventory_document(NULLIF($1,''),$2::integer,$3::integer)::text AS document",
+        query, static_cast<int>(limit), static_cast<int>(offset));
     return decode(rows[0]["document"].as<std::string>());
 }
 
@@ -102,6 +122,16 @@ void registerRoutes(std::shared_ptr<Service> service,
                 return response;
             });
         }, {drogon::Post});
+    drogon::app().registerHandler("/api/v1/admin/inventory",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->require(req, "inventory.read");
+                return drogon::HttpResponse::newHttpJsonResponse(service->overview(
+                    req->getParameter("q"),
+                    integer(req->getParameter("limit"), 20, 1, 100),
+                    integer(req->getParameter("offset"), 0, 0, 1000000)));
+            });
+        }, {drogon::Get});
     drogon::app().registerHandler("/api/v1/inventory/products/{1}",
         [service, &executor](const drogon::HttpRequestPtr& req, Reply&& cb, const std::string& variant) {
             dispatch(executor, req, std::move(cb), [=] {
