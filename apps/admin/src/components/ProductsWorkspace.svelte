@@ -123,6 +123,7 @@
     editing = product;
     editKey++;
     notice = '';
+    window.scrollTo({ top: 0 });
   }
   async function saved() {
     editing = undefined;
@@ -163,213 +164,6 @@
   }
 </script>
 
-<header class="head">
-  <h1>Товары</h1>
-  <form
-    class="search"
-    role="search"
-    onsubmit={(event) => {
-      event.preventDefault();
-      refilter(() => {});
-    }}
-  >
-    <Icon name="search" size={18} />
-    <input
-      bind:value={query}
-      type="search"
-      maxlength="200"
-      placeholder="Название или артикул"
-      aria-label="Поиск товаров"
-    />
-  </form>
-  {#if canWrite}<button
-      class="btn primary new"
-      type="button"
-      aria-label="Новый товар"
-      onclick={() => edit(null)}
-      disabled={loading}
-      ><Icon name="plus" size={18} /><span class="label">Новый товар</span
-      ></button
-    >{/if}
-  {@render tools?.()}
-</header>
-
-{#if error}<p role="alert" class="message error">{error}</p>{/if}
-{#if notice}<p role="status" class="message">{notice}</p>{/if}
-
-<section class="list" aria-busy={loading} aria-label="Список товаров">
-  <div class="bar">
-    <div class="tabs" role="group" aria-label="Статус">
-      {#each tabs as [value, label] (value)}
-        <button
-          type="button"
-          aria-pressed={status === value}
-          onclick={() => refilter(() => (status = value))}>{label}</button
-        >
-      {/each}
-    </div>
-    <div class="filters">
-      <ChipSelect
-        label="Категория"
-        value={category}
-        options={categoryOptions}
-        onChange={(value) => refilter(() => (category = value))}
-      />
-      <ChipSelect
-        label="Бренд"
-        value={brand}
-        options={brandOptions}
-        onChange={(value) => refilter(() => (brand = value))}
-      />
-      <ChipSelect
-        label="Порядок"
-        icon="sort"
-        value={sort}
-        options={sorts}
-        onChange={(value) => refilter(() => (sort = value))}
-      />
-    </div>
-  </div>
-
-  <div class="table-wrap">
-    <table>
-      <caption class="visually-hidden">Товары</caption>
-      <thead>
-        <tr>
-          <th>Товар</th>
-          <th>Категория</th>
-          <th class="num">Цена</th>
-          <th class="stock-col">Остаток</th>
-          <th>Статус</th>
-          <th><span class="visually-hidden">Открыть</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each products as product (product.id)}
-          {@const left = stock(product)}
-          <tr class:clickable={canWrite} onclick={() => edit(product)}>
-            <td>
-              <div class="product">
-                <span class="thumb">
-                  {#if product.images[0]}<img
-                      src={product.images[0].url}
-                      alt=""
-                      width="60"
-                      height="60"
-                    />{:else}<Icon name="image" size={20} />{/if}
-                </span>
-                <span class="name">
-                  <strong>{product.translations.ru.name}</strong>
-                  <span class="tags">
-                    <span>{meta(product)}</span>
-                    {#if brandName(product)}<span>{brandName(product)}</span
-                      >{/if}
-                  </span>
-                </span>
-              </div>
-            </td>
-            <td class="muted-cell">{categoryName(product)}</td>
-            <td class="num price">{price(product)}</td>
-            <td class="stock-col">
-              {#if left}
-                <span class="left {left.level}"
-                  >{left.text}{#if left.level === 'low'}<small>мало</small
-                    >{:else if left.level === 'out'}<small>нет</small
-                    >{/if}</span
-                >
-                <span class="where">{left.where}</span>
-              {:else}<span class="where">нет данных</span>{/if}
-            </td>
-            <td
-              ><span class="pill {product.status}"
-                >{statusLabel[product.status]}</span
-              ></td
-            >
-            <td class="go-cell">
-              {#if canWrite}<button
-                  class="go"
-                  type="button"
-                  aria-label="Открыть товар {product.translations.ru.name}"
-                  onclick={(event) => {
-                    event.stopPropagation();
-                    edit(product);
-                  }}><Icon name="arrow" size={18} /></button
-                >{/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
-
-  <!-- На телефоне вместо таблицы — карточки -->
-  <ul class="cards">
-    {#each products as product (product.id)}
-      {@const left = stock(product)}
-      <li>
-        <button
-          type="button"
-          disabled={!canWrite}
-          onclick={() => edit(product)}
-        >
-          <span class="thumb">
-            {#if product.images[0]}<img
-                src={product.images[0].url}
-                alt=""
-                width="60"
-                height="60"
-              />{:else}<Icon name="image" size={20} />{/if}
-          </span>
-          <span class="name">
-            <strong>{product.translations.ru.name}</strong>
-            <span class="line">
-              <b class="price">{price(product)}</b>
-              {#if left}<span class="left {left.level}"
-                  >{left.text}{#if left.level === 'low'}<small>мало</small
-                    >{:else if left.level === 'out'}<small>нет</small
-                    >{/if}</span
-                >{/if}
-            </span>
-          </span>
-          <Icon name="arrow" size={18} />
-        </button>
-      </li>
-    {/each}
-  </ul>
-
-  {#if !products.length && !loading}
-    <div class="empty">
-      <p>
-        {filtered
-          ? 'По этим условиям товаров нет.'
-          : 'Товаров пока нет. Добавьте первый.'}
-      </p>
-      {#if filtered}<button
-          class="btn small"
-          type="button"
-          onclick={() =>
-            refilter(() => {
-              query = '';
-              status = '';
-              category = '';
-              brand = '';
-            })}>Сбросить условия</button
-        >{/if}
-    </div>
-  {/if}
-
-  <footer>
-    <Pager
-      {page}
-      {pages}
-      onPage={(next) => {
-        page = next;
-        void load();
-      }}
-    />
-  </footer>
-</section>
-
 {#if editing !== undefined}
   {#key editKey}
     <ProductEditor
@@ -378,8 +172,216 @@
       onSaved={() => void saved()}
       onCancel={() => (editing = undefined)}
       {onExpired}
+      {tools}
     />
   {/key}
+{:else}
+  <header class="head">
+    <h1>Товары</h1>
+    <form
+      class="search"
+      role="search"
+      onsubmit={(event) => {
+        event.preventDefault();
+        refilter(() => {});
+      }}
+    >
+      <Icon name="search" size={18} />
+      <input
+        bind:value={query}
+        type="search"
+        maxlength="200"
+        placeholder="Название или артикул"
+        aria-label="Поиск товаров"
+      />
+    </form>
+    {#if canWrite}<button
+        class="btn primary new"
+        type="button"
+        aria-label="Новый товар"
+        onclick={() => edit(null)}
+        disabled={loading}
+        ><Icon name="plus" size={18} /><span class="label">Новый товар</span
+        ></button
+      >{/if}
+    {@render tools?.()}
+  </header>
+
+  {#if error}<p role="alert" class="message error">{error}</p>{/if}
+  {#if notice}<p role="status" class="message">{notice}</p>{/if}
+
+  <section class="list" aria-busy={loading} aria-label="Список товаров">
+    <div class="bar">
+      <div class="tabs" role="group" aria-label="Статус">
+        {#each tabs as [value, label] (value)}
+          <button
+            type="button"
+            aria-pressed={status === value}
+            onclick={() => refilter(() => (status = value))}>{label}</button
+          >
+        {/each}
+      </div>
+      <div class="filters">
+        <ChipSelect
+          label="Категория"
+          value={category}
+          options={categoryOptions}
+          onChange={(value) => refilter(() => (category = value))}
+        />
+        <ChipSelect
+          label="Бренд"
+          value={brand}
+          options={brandOptions}
+          onChange={(value) => refilter(() => (brand = value))}
+        />
+        <ChipSelect
+          label="Порядок"
+          icon="sort"
+          value={sort}
+          options={sorts}
+          onChange={(value) => refilter(() => (sort = value))}
+        />
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <caption class="visually-hidden">Товары</caption>
+        <thead>
+          <tr>
+            <th>Товар</th>
+            <th>Категория</th>
+            <th class="num">Цена</th>
+            <th class="stock-col">Остаток</th>
+            <th>Статус</th>
+            <th><span class="visually-hidden">Открыть</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each products as product (product.id)}
+            {@const left = stock(product)}
+            <tr class:clickable={canWrite} onclick={() => edit(product)}>
+              <td>
+                <div class="product">
+                  <span class="thumb">
+                    {#if product.images[0]}<img
+                        src={product.images[0].url}
+                        alt=""
+                        width="60"
+                        height="60"
+                      />{:else}<Icon name="image" size={20} />{/if}
+                  </span>
+                  <span class="name">
+                    <strong>{product.translations.ru.name}</strong>
+                    <span class="tags">
+                      <span>{meta(product)}</span>
+                      {#if brandName(product)}<span>{brandName(product)}</span
+                        >{/if}
+                    </span>
+                  </span>
+                </div>
+              </td>
+              <td class="muted-cell">{categoryName(product)}</td>
+              <td class="num price">{price(product)}</td>
+              <td class="stock-col">
+                {#if left}
+                  <span class="left {left.level}"
+                    >{left.text}{#if left.level === 'low'}<small>мало</small
+                      >{:else if left.level === 'out'}<small>нет</small
+                      >{/if}</span
+                  >
+                  <span class="where">{left.where}</span>
+                {:else}<span class="where">нет данных</span>{/if}
+              </td>
+              <td
+                ><span class="pill {product.status}"
+                  >{statusLabel[product.status]}</span
+                ></td
+              >
+              <td class="go-cell">
+                {#if canWrite}<button
+                    class="go"
+                    type="button"
+                    aria-label="Открыть товар {product.translations.ru.name}"
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      edit(product);
+                    }}><Icon name="arrow" size={18} /></button
+                  >{/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- На телефоне вместо таблицы — карточки -->
+    <ul class="cards">
+      {#each products as product (product.id)}
+        {@const left = stock(product)}
+        <li>
+          <button
+            type="button"
+            disabled={!canWrite}
+            onclick={() => edit(product)}
+          >
+            <span class="thumb">
+              {#if product.images[0]}<img
+                  src={product.images[0].url}
+                  alt=""
+                  width="60"
+                  height="60"
+                />{:else}<Icon name="image" size={20} />{/if}
+            </span>
+            <span class="name">
+              <strong>{product.translations.ru.name}</strong>
+              <span class="line">
+                <b class="price">{price(product)}</b>
+                {#if left}<span class="left {left.level}"
+                    >{left.text}{#if left.level === 'low'}<small>мало</small
+                      >{:else if left.level === 'out'}<small>нет</small
+                      >{/if}</span
+                  >{/if}
+              </span>
+            </span>
+            <Icon name="arrow" size={18} />
+          </button>
+        </li>
+      {/each}
+    </ul>
+
+    {#if !products.length && !loading}
+      <div class="empty">
+        <p>
+          {filtered
+            ? 'По этим условиям товаров нет.'
+            : 'Товаров пока нет. Добавьте первый.'}
+        </p>
+        {#if filtered}<button
+            class="btn small"
+            type="button"
+            onclick={() =>
+              refilter(() => {
+                query = '';
+                status = '';
+                category = '';
+                brand = '';
+              })}>Сбросить условия</button
+          >{/if}
+      </div>
+    {/if}
+
+    <footer>
+      <Pager
+        {page}
+        {pages}
+        onPage={(next) => {
+          page = next;
+          void load();
+        }}
+      />
+    </footer>
+  </section>
 {/if}
 
 <style>
