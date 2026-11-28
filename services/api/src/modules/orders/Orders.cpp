@@ -123,7 +123,9 @@ Json::Value Service::cancel(const std::string& customer, const std::string& orde
 
 Json::Value Service::adminList(const std::string& status, const std::string& query,
                                long long limit, long long offset) const {
-    static const std::regex statuses("^(new|confirmed|ready|shipped|completed|cancelled)?$");
+    // «active» и «closed» — группы для вкладок очереди заказов.
+    static const std::regex statuses(
+        "^(new|confirmed|ready|shipped|completed|cancelled|active|closed)?$");
     if (!std::regex_match(status, statuses))
         throw Error(400, "INVALID_FILTER", "Unknown order status");
     if (query.size() > 120)
