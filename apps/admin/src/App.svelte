@@ -11,9 +11,10 @@
   import ProductsWorkspace from './components/ProductsWorkspace.svelte';
   import ReferenceEditor from './components/ReferenceEditor.svelte';
   import InventoryWorkspace from './components/InventoryWorkspace.svelte';
+  import LoyaltyWorkspace from './components/LoyaltyWorkspace.svelte';
   import OrdersWorkspace from './components/OrdersWorkspace.svelte';
 
-  type Section = 'products' | 'orders' | 'inventory' | 'references';
+  type Section = 'products' | 'orders' | 'inventory' | 'loyalty' | 'references';
   let session = $state<Session | null>(null);
   // Сессия истекла посреди работы: вход поверх раздела, чтобы не потерять введённое.
   let needsLogin = $state(false);
@@ -40,6 +41,13 @@
           'Склады',
           'inventory',
           can('inventory.read'),
+        ],
+        [
+          'loyalty',
+          'Лояльность',
+          'Лояльность',
+          'loyalty',
+          can('loyalty.manage'),
         ],
         [
           'references',
@@ -272,6 +280,8 @@
           onExpired={() => (needsLogin = true)}
           {tools}
         />
+      {:else if section === 'loyalty'}
+        <LoyaltyWorkspace onExpired={() => (needsLogin = true)} {tools} />
       {:else}
         <ReferenceEditor onExpired={() => (needsLogin = true)} {tools} />
       {/if}

@@ -120,7 +120,10 @@
               ]} · {pieces(order.quantity)}
             </span>
             <span class="sum">
-              {formatMoney(locale, order.totalMinor ?? order.itemsTotalMinor)}
+              {formatMoney(
+                locale,
+                order.totalMinor ?? order.itemsTotalMinor - order.discountMinor,
+              )}
               {#if order.totalMinor === null}<small>{copy.plusDelivery}</small
                 >{/if}
             </span>

@@ -21,6 +21,13 @@ const cartItem = {
 const checkout = {
   cart: { items: [cartItem] },
   itemsTotalMinor: 250100,
+  level: {
+    name: 'Новичок',
+    discountPercent: 0,
+    discountMinor: 0,
+    spentMinor: 0,
+    next: { name: 'Пасечник', discountPercent: 3, leftMinor: 500000 },
+  },
   courierPriceMinor: 5000,
   warehouses: [
     { id: mainWarehouse, name: 'Кишинёв, Мунчештская 15', ready: true },
@@ -52,6 +59,8 @@ function placedOrder(status: 'new' | 'cancelled' = 'new') {
     postalCode: null,
     comment: null,
     itemsTotalMinor: 250100,
+    discountMinor: 0,
+    discountLabel: null,
     deliveryPriceMinor: 5000,
     totalMinor: 255100,
     currency: 'MDL',
@@ -240,6 +249,7 @@ test('список заказов ведёт к заказу; без входа 
               createdAt: '2026-11-18T13:20:00Z',
               deliveryMethod: 'post',
               itemsTotalMinor: 250100,
+              discountMinor: 0,
               deliveryPriceMinor: null,
               totalMinor: null,
               currency: 'MDL',
@@ -262,5 +272,34 @@ test('список заказов ведёт к заказу; без входа 
   await page.goto('http://127.0.0.1:4321/ru/checkout/');
   await expect(
     page.getByText('Войдите в аккаунт, чтобы оформить заказ.'),
+  ).toBeVisible();
+});
+
+test('скидка уровня видна в оформлении и уменьшает итог', async ({ page }) => {
+  await page.route(
+    (url) => url.pathname === '/api/v1/checkout',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...checkout,
+          level: {
+            name: 'Пасечник',
+            discountPercent: 3,
+            discountMinor: 7503,
+            spentMinor: 650000,
+            next: { name: 'Мастер', discountPercent: 5, leftMinor: 850000 },
+          },
+        },
+      }),
+  );
+  await page.goto('http://127.0.0.1:4321/ru/checkout/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  const summary = page.locator('dl').filter({ hasText: 'Итого' });
+  await expect(summary.getByText('Скидка уровня «Пасечник»')).toBeVisible();
+  await expect(summary.getByText(/75,03/)).toBeVisible();
+  // 2 501,00 − 75,03 + 50,00 доставки курьером
+  await expect(summary.getByText(/2\s475,97/)).toBeVisible();
+  await expect(
+    page.getByText('до уровня «Мастер» со скидкой 5%', { exact: false }),
   ).toBeVisible();
 });

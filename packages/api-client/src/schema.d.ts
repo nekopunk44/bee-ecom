@@ -288,6 +288,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/loyalty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer levels and how purchases are counted */
+        get: operations["getLoyalty"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/period": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Count purchases over all time or the last 12 months */
+        put: operations["saveLoyaltyPeriod"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a level above the first one */
+        post: operations["createLoyaltyLevel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/levels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a level; the first one keeps the zero threshold */
+        put: operations["updateLoyaltyLevel"];
+        post?: never;
+        /** Delete a level other than the first one */
+        delete: operations["deleteLoyaltyLevel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -653,6 +724,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CustomerLevel: {
+            name: string;
+            discountPercent: number;
+            /** @description What the level takes off the current cart */
+            discountMinor: number;
+            /** @description Paid for goods in received orders over the counted period */
+            spentMinor: number;
+            next: {
+                name: string;
+                discountPercent: number;
+                leftMinor: number;
+            } | null;
+        };
+        AdminLoyalty: {
+            /** @enum {string} */
+            period: "all" | "year";
+            levels: {
+                /** Format: uuid */
+                id: string;
+                nameRu: string;
+                nameRo: string;
+                thresholdMinor: number;
+                discountPercent: number;
+            }[];
+        };
+        LoyaltyLevelDraft: {
+            nameRu: string;
+            nameRo: string;
+            thresholdMinor: number;
+            discountPercent: number;
+        };
         AdminReferences: {
             categories: {
                 /** Format: uuid */
@@ -753,6 +855,7 @@ export interface components {
         Checkout: {
             cart: components["schemas"]["CustomerCart"];
             itemsTotalMinor: number;
+            level: components["schemas"]["CustomerLevel"];
             courierPriceMinor: number | null;
             warehouses: {
                 /** Format: uuid */
@@ -795,6 +898,9 @@ export interface components {
             postalCode: string | null;
             comment: string | null;
             itemsTotalMinor: number;
+            /** @description Loyalty level discount fixed when the order was placed */
+            discountMinor: number;
+            discountLabel: string | null;
             deliveryPriceMinor: number | null;
             totalMinor: number | null;
             /** @enum {string} */
@@ -822,6 +928,8 @@ export interface components {
             /** @enum {string} */
             deliveryMethod: "pickup" | "courier" | "post";
             itemsTotalMinor: number;
+            /** @description Loyalty level discount fixed when the order was placed */
+            discountMinor: number;
             deliveryPriceMinor: number | null;
             totalMinor: number | null;
             /** @enum {string} */
@@ -841,6 +949,8 @@ export interface components {
             recipientName: string;
             phone: string;
             itemsTotalMinor: number;
+            /** @description Loyalty level discount fixed when the order was placed */
+            discountMinor: number;
             deliveryPriceMinor: number | null;
             totalMinor: number | null;
             /** @enum {string} */
@@ -1634,6 +1744,138 @@ export interface operations {
             header?: never;
             path: {
                 code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                    };
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    getLoyalty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Levels from the lowest threshold up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLoyalty"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    saveLoyaltyPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    period: "all" | "year";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the whole loyalty document is returned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLoyalty"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    createLoyaltyLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoyaltyLevelDraft"];
+            };
+        };
+        responses: {
+            /** @description Created and audited */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    updateLoyaltyLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoyaltyLevelDraft"];
+            };
+        };
+        responses: {
+            /** @description Saved and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    deleteLoyaltyLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
             };
             cookie?: never;
         };

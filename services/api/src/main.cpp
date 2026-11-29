@@ -7,6 +7,7 @@
 #include "modules/inventory/Inventory.hpp"
 #include "modules/cart/Cart.hpp"
 #include "modules/orders/Orders.hpp"
+#include "modules/loyalty/Loyalty.hpp"
 #include "modules/auth/Google.hpp"
 #include <sodium.h>
 #include <curl/curl.h>
@@ -59,6 +60,7 @@ int main() {
         bee::inventory::registerRoutes(std::make_shared<bee::inventory::Service>(postgres),auth,executor);
         bee::cart::registerRoutes(std::make_shared<bee::cart::Service>(postgres),auth,executor);
         bee::orders::registerRoutes(std::make_shared<bee::orders::Service>(postgres),auth,executor);
+        bee::loyalty::registerRoutes(std::make_shared<bee::loyalty::Service>(postgres),auth,executor);
         bee::health::registerRoutes(std::make_shared<bee::health::Service>(
             std::make_shared<bee::health::Repository>(postgres, redis)));
         drogon::app().addListener("0.0.0.0", config.port)
