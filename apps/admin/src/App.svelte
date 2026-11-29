@@ -613,5 +613,9 @@
     .content {
       padding-bottom: 7rem;
     }
+    /* В редакторе товара внизу экрана — его панель сохранения, а не меню. */
+    :global(html[data-editing]) nav {
+      display: none;
+    }
   }
 </style>

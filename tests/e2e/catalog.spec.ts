@@ -84,13 +84,17 @@ test('admin creates a translated product and keeps entered fields on revision co
   );
   await page.goto('http://127.0.0.1:4173');
   await page.getByRole('button', { name: 'Новый товар', exact: true }).click();
-  await page.getByLabel('Адрес товара').fill('new-hive');
-  await page.getByLabel('Ульи', { exact: true }).check();
+  await page.getByLabel('Адрес на сайте').fill('new-hive');
+  await page.getByRole('button', { name: 'Добавить категорию' }).click();
+  await page.getByRole('checkbox', { name: 'Ульи' }).click();
   await page.getByLabel('Название (ru)', { exact: true }).fill('Новый улей');
-  await page.getByLabel('Название (ro)', { exact: true }).fill('Stup nou');
   await page.getByLabel('Артикул', { exact: true }).fill('NEW-001');
   await page.getByLabel('Цена, MDL').fill('123.45');
-  await page.getByRole('button', { name: 'Сохранить товар' }).click();
+  // Румынское название не заполнено: редактор сам переключает язык и подсказывает.
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('на румынском');
+  await page.getByLabel('Название (ro)', { exact: true }).fill('Stup nou');
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(
     page.getByText('Товар сохранён.', { exact: true }),
   ).toBeVisible();
@@ -103,7 +107,7 @@ test('admin creates a translated product and keeps entered fields on revision co
   await page
     .getByLabel('Название (ru)', { exact: true })
     .fill('Моя несохранённая правка');
-  await page.getByRole('button', { name: 'Сохранить товар' }).click();
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(
     'Товар изменён другим сотрудником',
   );

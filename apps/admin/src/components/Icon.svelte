@@ -17,6 +17,7 @@
     pulse: 'M3 12h4l2-6 4 12 2-6h6',
     image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15.5 9.5h.01',
     arrow: 'M9 6l6 6-6 6',
+    check: 'M5 12.5l4.5 4.5L19 7.5',
   } as const;
   let { name, size = 20 }: { name: keyof typeof paths; size?: number } =
     $props();
