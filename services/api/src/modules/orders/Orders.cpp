@@ -108,6 +108,26 @@ Json::Value Service::useBonus(const std::string& customer, const Json::Value& bo
     return checkout(customer, language);
 }
 
+// The code waits on the cart; the order takes it only if it still applies.
+Json::Value Service::usePromo(const std::string& customer, const Json::Value& body,
+                              const std::string& language) const {
+    static const std::regex code("^[A-Za-z0-9][A-Za-z0-9-]{2,23}$");
+    if (!body.isObject() || !(body["code"].isNull() || body["code"].isString()))
+        throw Error(422, "VALIDATION_FAILED", "«code» is a promo code or null");
+    std::string text;
+    if (body["code"].isString()) {
+        text = body["code"].asString();
+        text.erase(0, text.find_first_not_of(" \t"));
+        text.erase(text.find_last_not_of(" \t") + 1);
+        if (!std::regex_match(text, code)) throw Error(404, "PROMO_NOT_FOUND", "No such promo code");
+    }
+    const auto rows = db_->execSqlSync(
+        "SELECT checkout_use_promo($1::uuid,NULLIF($2,''))::text AS document", customer, text);
+    if (decode(rows[0]["document"].as<std::string>()).isMember("failure"))
+        throw Error(404, "PROMO_NOT_FOUND", "No such promo code");
+    return checkout(customer, language);
+}
+
 Json::Value Service::list(const std::string& customer) const {
     const auto rows = db_->execSqlSync(
         "SELECT customer_orders_document($1::uuid)::text AS document", customer);
@@ -177,6 +197,19 @@ void registerRoutes(std::shared_ptr<Service> service,
                     service->checkout(principal.id, language));
             });
         }, {drogon::Get});
+
+    drogon::app().registerHandler("/api/v1/checkout/promo",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireAuthOrigin(req);
+                const auto principal = auth->require(req);
+                const auto language = req->getParameter("locale").empty()
+                    ? "ru" : req->getParameter("locale");
+                locale(language);
+                return drogon::HttpResponse::newHttpJsonResponse(
+                    service->usePromo(principal.id, jsonBody(req), language));
+            });
+        }, {drogon::Put});
 
     drogon::app().registerHandler("/api/v1/checkout/bonus",
         [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {

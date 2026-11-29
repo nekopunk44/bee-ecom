@@ -28,6 +28,7 @@ const checkout = {
     spentMinor: 0,
     next: { name: 'Пасечник', discountPercent: 3, leftMinor: 500000 },
   },
+  promo: null,
   bonus: { enabled: false, balance: 0, usable: 0, use: false, earnPercent: 3 },
   courierPriceMinor: 5000,
   warehouses: [
@@ -63,6 +64,8 @@ function placedOrder(status: 'new' | 'cancelled' = 'new') {
     discountMinor: 0,
     discountLabel: null,
     bonusMinor: 0,
+    promoCode: null,
+    promoMinor: 0,
     deliveryPriceMinor: 5000,
     totalMinor: 255100,
     currency: 'MDL',
@@ -334,4 +337,59 @@ test('баллы включаются переключателем и умень
   await expect(summary.getByText('Оплачено баллами')).toBeVisible();
   // 2 501,00 − 150,00 баллами + 50,00 доставки курьером
   await expect(summary.getByText(/2\s401,00/)).toBeVisible();
+});
+
+test('промокод применяется, объясняет условия и убирается', async ({
+  page,
+}) => {
+  let promo: {
+    code: string;
+    discountMinor: number;
+    failure: string | null;
+  } | null = null;
+  const sent: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/v1/checkout',
+    (route) => route.fulfill({ json: { ...checkout, promo } }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/checkout/promo',
+    (route) => {
+      const { code } = route.request().postDataJSON();
+      const upper = code === null ? null : String(code).toUpperCase();
+      sent.push(code);
+      if (upper === 'NOPE') return failure(route, 404, 'PROMO_NOT_FOUND');
+      promo =
+        upper === null
+          ? null
+          : upper === 'BIG'
+            ? { code: 'BIG', discountMinor: 0, failure: 'MIN_ORDER' }
+            : { code: 'MED10', discountMinor: 25010, failure: null };
+      return route.fulfill({ json: { ...checkout, promo } });
+    },
+  );
+  await page.goto('http://127.0.0.1:4321/ru/checkout/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+
+  const field = page.getByLabel('Промокод', { exact: true });
+  await field.fill('NOPE');
+  await page.getByRole('button', { name: 'Применить' }).click();
+  await expect(page.getByText('Такого промокода нет')).toBeVisible();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+
+  await field.fill('big');
+  await page.getByRole('button', { name: 'Применить' }).click();
+  await expect(
+    page.getByText('Сумма заказа меньше, чем нужно для промокода.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Убрать' }).click();
+  expect(sent.at(-1)).toBe(null);
+
+  await page.getByLabel('Промокод', { exact: true }).fill('med10');
+  await page.getByRole('button', { name: 'Применить' }).click();
+  const summary = page.locator('dl').filter({ hasText: 'Итого' });
+  await expect(summary.getByText('Промокод MED10')).toBeVisible();
+  // 2 501,00 − 250,10 по коду + 50,00 доставки курьером
+  await expect(summary.getByText(/2\s300,90/)).toBeVisible();
+  expect(sent).toEqual(['NOPE', 'big', null, 'med10']);
 });

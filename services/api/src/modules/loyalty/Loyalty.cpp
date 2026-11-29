@@ -26,6 +26,8 @@ Json::Value result(const drogon::orm::Result& rows) {
     if (!document.isMember("failure")) return document;
     const auto failure = document["failure"].asString();
     if (failure == "NOT_FOUND") throw Error(404, "NOT_FOUND", "Level not found");
+    if (failure == "IN_USE")
+        throw Error(409, "PROMO_IN_USE", "Orders used this code, so it stays; stop it instead");
     if (failure == "NOT_ENOUGH_POINTS")
         throw Error(409, "NOT_ENOUGH_POINTS", "The customer has fewer points than that");
     if (failure == "BASE_LEVEL")
@@ -126,6 +128,63 @@ Json::Value Service::adjust(const std::string& customer, const Json::Value& body
         customer, body["points"].asInt(), reason, actor, correlation));
 }
 
+Json::Value Service::promos() const {
+    const auto rows = db_->execSqlSync("SELECT admin_promos_document()::text AS document");
+    return decode(rows[0]["document"].as<std::string>());
+}
+
+Json::Value Service::savePromo(const std::string& key, const Json::Value& body,
+                               const std::string& actor, const std::string& correlation) const {
+    static const std::regex code("^[A-Za-z0-9][A-Za-z0-9-]{2,23}$");
+    static const std::regex date("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
+    if (!key.empty() && !uuid(key)) throw Error(404, "NOT_FOUND", "Promo code not found");
+    if (!body.isObject() || !body["code"].isString() || !std::regex_match(body["code"].asString(), code))
+        throw Error(422, "VALIDATION_FAILED", "A code is 3 to 24 Latin letters, digits or hyphens");
+    if (!body["kind"].isString() || (body["kind"].asString() != "percent" && body["kind"].asString() != "amount"))
+        throw Error(422, "VALIDATION_FAILED", "The discount is a percent or a sum");
+    const bool percent = body["kind"].asString() == "percent";
+    if (!body["value"].isIntegral() || body["value"].asInt64() < 1 ||
+        body["value"].asInt64() > (percent ? 90 : 100000000LL))
+        throw Error(422, "VALIDATION_FAILED", "Invalid discount");
+    if (!body["minOrderMinor"].isIntegral() || body["minOrderMinor"].asInt64() < 0 ||
+        body["minOrderMinor"].asInt64() > 100000000000LL)
+        throw Error(422, "VALIDATION_FAILED", "Invalid minimum order");
+    if (!body["perCustomer"].isNull() && (!body["perCustomer"].isInt() ||
+        body["perCustomer"].asInt() < 1 || body["perCustomer"].asInt() > 1000))
+        throw Error(422, "VALIDATION_FAILED", "Invalid uses per customer");
+    if (!body["firstOrderOnly"].isBool() || !body["withLevel"].isBool())
+        throw Error(422, "VALIDATION_FAILED", "Invalid conditions");
+    if (!body["startsOn"].isString() || !std::regex_match(body["startsOn"].asString(), date) ||
+        !(body["endsOn"].isNull() || (body["endsOn"].isString() &&
+          std::regex_match(body["endsOn"].asString(), date))))
+        throw Error(422, "VALIDATION_FAILED", "Dates are YYYY-MM-DD");
+    Json::Value clean(Json::objectValue);
+    for (const auto* field : {"code", "kind", "value", "minOrderMinor", "perCustomer",
+                              "firstOrderOnly", "withLevel", "startsOn", "endsOn"})
+        clean[field] = body[field];
+    const auto rows = db_->execSqlSync(
+        "SELECT admin_promo_save(NULLIF($1,'')::uuid,$2::jsonb,$3::uuid,$4::uuid)::text AS document",
+        key, encode(clean), actor, correlation);
+    auto document = decode(rows[0]["document"].as<std::string>());
+    if (document.isMember("failure") && document["failure"].asString() == "CONFLICT")
+        throw Error(409, "PROMO_CONFLICT", "This code already exists or the dates are reversed");
+    return result(rows);
+}
+
+Json::Value Service::stopPromo(const std::string& key, const std::string& actor,
+                               const std::string& correlation) const {
+    if (!uuid(key)) throw Error(404, "NOT_FOUND", "Promo code not found");
+    return result(db_->execSqlSync(
+        "SELECT admin_promo_stop($1::uuid,$2::uuid,$3::uuid)::text AS document", key, actor, correlation));
+}
+
+Json::Value Service::deletePromo(const std::string& key, const std::string& actor,
+                                 const std::string& correlation) const {
+    if (!uuid(key)) throw Error(404, "NOT_FOUND", "Promo code not found");
+    return result(db_->execSqlSync(
+        "SELECT admin_promo_delete($1::uuid,$2::uuid,$3::uuid)::text AS document", key, actor, correlation));
+}
+
 void registerRoutes(std::shared_ptr<Service> service,
                     std::shared_ptr<auth::Service> auth, Executor& executor) {
     drogon::app().registerHandler("/api/v1/admin/loyalty",
@@ -173,6 +232,42 @@ void registerRoutes(std::shared_ptr<Service> service,
                 const auto actor = auth->require(req, "loyalty.manage");
                 return drogon::HttpResponse::newHttpJsonResponse(
                     service->adjust(customer, jsonBody(req), actor.id, requestId(req)));
+            });
+        }, {drogon::Post});
+    drogon::app().registerHandler("/api/v1/admin/loyalty/promos",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {
+            dispatch(executor, req, std::move(cb), [=] {
+                if (req->method() == drogon::Get) {
+                    auth->require(req, "loyalty.manage");
+                    return drogon::HttpResponse::newHttpJsonResponse(service->promos());
+                }
+                auth->requireOrigin(req);
+                const auto actor = auth->require(req, "loyalty.manage");
+                auto response = drogon::HttpResponse::newHttpJsonResponse(
+                    service->savePromo("", jsonBody(req), actor.id, requestId(req)));
+                response->setStatusCode(drogon::k201Created);
+                return response;
+            });
+        }, {drogon::Get, drogon::Post});
+    drogon::app().registerHandler("/api/v1/admin/loyalty/promos/{1}",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb,
+                                   const std::string& key) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireOrigin(req);
+                const auto actor = auth->require(req, "loyalty.manage");
+                return drogon::HttpResponse::newHttpJsonResponse(req->method() == drogon::Delete
+                    ? service->deletePromo(key, actor.id, requestId(req))
+                    : service->savePromo(key, jsonBody(req), actor.id, requestId(req)));
+            });
+        }, {drogon::Put, drogon::Delete});
+    drogon::app().registerHandler("/api/v1/admin/loyalty/promos/{1}/stop",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb,
+                                   const std::string& key) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireOrigin(req);
+                const auto actor = auth->require(req, "loyalty.manage");
+                return drogon::HttpResponse::newHttpJsonResponse(
+                    service->stopPromo(key, actor.id, requestId(req)));
             });
         }, {drogon::Post});
     drogon::app().registerHandler("/api/v1/admin/loyalty/levels",

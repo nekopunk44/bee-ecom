@@ -59,6 +59,12 @@ export function errorText(code?: string) {
       return 'Нужен JPEG, PNG или WebP до 8 МБ и 40 мегапикселей.';
     case 'REFERENCE_CONFLICT':
       return 'Проверьте уникальность кода или адреса справочника.';
+    case 'PROMO_CONFLICT':
+      return 'Такой промокод уже есть, или дата «по» раньше даты «с».';
+    case 'PROMO_IN_USE':
+      return 'По этому промокоду уже были заказы, удалить его нельзя. Его можно остановить.';
+    case 'NOT_ENOUGH_POINTS':
+      return 'У покупателя меньше баллов, чем вы хотите списать.';
     case 'REFERENCE_IN_USE':
       return 'Удалить нельзя: товары ещё используют эту запись. Сначала уберите её из товаров.';
     case 'WAREHOUSE_CONFLICT':

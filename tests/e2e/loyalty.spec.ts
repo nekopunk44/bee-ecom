@@ -164,3 +164,78 @@ test('bonus rules are saved and points are added by hand with a reason', async (
     await page.getByRole('button', { name: 'Больше' }).click();
   await expect(page.getByRole('button', { name: 'Списать 80' })).toBeDisabled();
 });
+
+test('a promo code is added with conditions and a running one is stopped', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/auth/session', (route) =>
+    route.fulfill({
+      json: { email: 'manager@example.test', permissions: ['loyalty.manage'] },
+    }),
+  );
+  type Promo = Record<string, unknown> & { id: string; status: string };
+  let promos: Promo[] = [];
+  const sent: { method: string; path: string; body: unknown }[] = [];
+  await page.route(/\/api\/v1\/admin\/loyalty/, (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (!path.includes('/promos'))
+      return route.fulfill({ json: { period: 'all', levels: [] } });
+    if (request.method() === 'GET') return route.fulfill({ json: promos });
+    const body = request.postDataJSON();
+    sent.push({ method: request.method(), path, body });
+    if (path.endsWith('/stop')) {
+      promos = promos.map((p) => ({ ...p, status: 'done' }));
+      return route.fulfill({ json: promos[0] });
+    }
+    const saved = {
+      id: '44444444-4444-4444-8444-444444444444',
+      ...body,
+      status: 'live',
+      uses: 0,
+    };
+    promos = [saved];
+    return route.fulfill({ status: 201, json: saved });
+  });
+
+  await page.goto('http://127.0.0.1:4173');
+  await page.getByRole('tab', { name: 'Промокоды' }).click();
+  await expect(
+    page.getByText('Промокодов пока нет.', { exact: false }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Новый промокод' }).click();
+  await page.getByLabel('Код', { exact: true }).fill('med10');
+  await page.getByLabel('Заказ от').fill('500');
+  await page.getByLabel('Раз на покупателя').fill('');
+  await page.getByText('Вместе со скидкой уровня').click();
+  await expect(
+    page.getByText('Скидка уровня с этим кодом не действует.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Добавить промокод' }).click();
+  await expect(page.getByText('Промокод MED10 добавлен.')).toBeVisible();
+  expect(sent[0]).toMatchObject({
+    method: 'POST',
+    body: {
+      code: 'MED10',
+      kind: 'percent',
+      value: 10,
+      minOrderMinor: 50000,
+      perCustomer: null,
+      firstOrderOnly: false,
+      withLevel: false,
+      endsOn: null,
+    },
+  });
+  const row = page.getByRole('button', { name: /MED10/ });
+  await expect(row).toContainText('−10% на заказ от 500 L');
+  await expect(row).toContainText('Действует');
+
+  await row.click();
+  await page.getByRole('button', { name: 'Остановить' }).click();
+  await expect(page.getByText('Промокод MED10 остановлен.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /MED10/ })).toContainText(
+    'Закончился',
+  );
+});

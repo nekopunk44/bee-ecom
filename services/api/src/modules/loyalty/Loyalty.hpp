@@ -22,6 +22,13 @@ public:
     Json::Value customers(const std::string& query) const;
     Json::Value adjust(const std::string& customer, const Json::Value& body,
                        const std::string& actor, const std::string& correlation) const;
+    Json::Value promos() const;
+    Json::Value savePromo(const std::string& key, const Json::Value& body,
+                          const std::string& actor, const std::string& correlation) const;
+    Json::Value stopPromo(const std::string& key, const std::string& actor,
+                          const std::string& correlation) const;
+    Json::Value deletePromo(const std::string& key, const std::string& actor,
+                            const std::string& correlation) const;
 private:
     drogon::orm::DbClientPtr db_;
 };

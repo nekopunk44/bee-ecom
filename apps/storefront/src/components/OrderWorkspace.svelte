@@ -44,6 +44,7 @@
       plusDelivery: 'плюс доставка',
       levelDiscount: 'Скидка уровня',
       paidWithPoints: 'Оплачено баллами',
+      promo: 'Промокод',
       history: 'История',
       cancel: 'Отменить заказ',
       cancelQuestion: 'Отменить заказ? Отложенные товары вернутся на склад.',
@@ -83,6 +84,7 @@
       plusDelivery: 'plus livrarea',
       levelDiscount: 'Reducerea nivelului',
       paidWithPoints: 'Achitat cu puncte',
+      promo: 'Cod promoțional',
       history: 'Istoric',
       cancel: 'Anulează comanda',
       cancelQuestion: 'Anulezi comanda? Produsele rezervate revin în depozit.',
@@ -308,6 +310,12 @@
             <dt>{copy.itemsTotal}</dt>
             <dd>{formatMoney(locale, order.itemsTotalMinor)}</dd>
           </div>
+          {#if order.promoMinor > 0}
+            <div class="discount">
+              <dt>{copy.promo} {order.promoCode}</dt>
+              <dd>−{formatMoney(locale, order.promoMinor)}</dd>
+            </div>
+          {/if}
           {#if order.bonusMinor > 0}
             <div class="discount">
               <dt>{copy.paidWithPoints}</dt>
@@ -338,7 +346,8 @@
                 order.totalMinor ??
                   order.itemsTotalMinor -
                     order.discountMinor -
-                    order.bonusMinor,
+                    order.bonusMinor -
+                    order.promoMinor,
               )}
               {#if order.totalMinor === null}<small>{copy.plusDelivery}</small
                 >{/if}
