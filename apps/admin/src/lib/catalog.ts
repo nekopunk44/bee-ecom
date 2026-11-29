@@ -59,6 +59,8 @@ export function errorText(code?: string) {
       return 'Нужен JPEG, PNG или WebP до 8 МБ и 40 мегапикселей.';
     case 'REFERENCE_CONFLICT':
       return 'Проверьте уникальность кода или адреса справочника.';
+    case 'REFERENCE_IN_USE':
+      return 'Удалить нельзя: товары ещё используют эту запись. Сначала уберите её из товаров.';
     case 'WAREHOUSE_CONFLICT':
       return 'Такой код склада уже занят. Проверьте список и выберите другой код.';
     case 'INVENTORY_NOT_AVAILABLE':
