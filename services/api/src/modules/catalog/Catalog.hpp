@@ -21,6 +21,9 @@ public:
     Json::Value metadata(const std::string& locale) const;
     Json::Value save(const Json::Value& draft, const std::string& actor, const std::string& correlation, const std::string& id, int revision) const;
     Json::Value addReference(const std::string& kind, const Json::Value& body, const std::string& actor, const std::string& correlation) const;
+    Json::Value references() const;
+    Json::Value updateReference(const std::string& kind, const std::string& key, const Json::Value& body, const std::string& actor, const std::string& correlation) const;
+    Json::Value deleteReference(const std::string& kind, const std::string& key, const std::string& actor, const std::string& correlation) const;
 private:
     drogon::orm::DbClientPtr db_;
 };
@@ -32,6 +35,9 @@ public:
     Json::Value metadata(const std::string& locale) const { return repository_->metadata(locale); }
     Json::Value save(const Json::Value& draft, const std::string& actor, const std::string& correlation, const std::string& id, int revision) const;
     Json::Value addReference(const std::string& kind, const Json::Value& body, const std::string& actor, const std::string& correlation) const;
+    Json::Value references() const { return repository_->references(); }
+    Json::Value updateReference(const std::string& kind, const std::string& key, const Json::Value& body, const std::string& actor, const std::string& correlation) const;
+    Json::Value deleteReference(const std::string& kind, const std::string& key, const std::string& actor, const std::string& correlation) const;
 private:
     std::shared_ptr<Repository> repository_;
 };

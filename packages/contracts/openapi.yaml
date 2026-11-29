@@ -204,6 +204,162 @@ paths:
     $ref: './catalog.json#/endpoints/brands'
   /api/v1/admin/attributes:
     $ref: './catalog.json#/endpoints/attributes'
+  /api/v1/admin/references:
+    get:
+      operationId: listAdminReferences
+      summary: Categories, brands and attributes with how many products use each
+      tags: [Catalog]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: All references for editing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminReferences' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/categories/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: updateCategory
+      summary: Rename a reference or change its address
+      tags: [Catalog]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryUpdate' }
+      responses:
+        '200':
+          description: Saved and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        default:
+          $ref: '#/components/responses/ApiError'
+    delete:
+      operationId: deleteCategory
+      summary: Delete a reference that no product uses
+      tags: [Catalog]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: Deleted and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/brands/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: updateBrand
+      summary: Rename a reference or change its address
+      tags: [Catalog]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrandUpdate' }
+      responses:
+        '200':
+          description: Saved and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        default:
+          $ref: '#/components/responses/ApiError'
+    delete:
+      operationId: deleteBrand
+      summary: Delete a reference that no product uses
+      tags: [Catalog]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: Deleted and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/attributes/{code}:
+    parameters:
+      - in: path
+        name: code
+        required: true
+        schema: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$' }
+    put:
+      operationId: updateAttribute
+      summary: Rename a reference or change its address
+      tags: [Catalog]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttributeUpdate' }
+      responses:
+        '200':
+          description: Saved and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        default:
+          $ref: '#/components/responses/ApiError'
+    delete:
+      operationId: deleteAttribute
+      summary: Delete a reference that no product uses
+      tags: [Catalog]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: Deleted and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
+        default:
+          $ref: '#/components/responses/ApiError'
   /api/v1/auth/login:
     $ref: './catalog.json#/endpoints/login'
   /api/v1/auth/register:
@@ -647,6 +803,67 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    AdminReferences:
+      type: object
+      required: [categories, brands, attributes]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [id, slug, nameRu, nameRo, products]
+            properties:
+              id: { type: string, format: uuid }
+              slug: { type: string }
+              nameRu: { type: string }
+              nameRo: { type: string }
+              products: { type: integer }
+        brands:
+          type: array
+          items:
+            type: object
+            required: [id, slug, name, products]
+            properties:
+              id: { type: string, format: uuid }
+              slug: { type: string }
+              name: { type: string }
+              products: { type: integer }
+        attributes:
+          type: array
+          items:
+            type: object
+            required: [code, nameRu, nameRo, unit, products]
+            properties:
+              code: { type: string }
+              nameRu: { type: string }
+              nameRo: { type: string }
+              unit: { type: string }
+              products: { type: integer }
+    CategoryUpdate:
+      type: object
+      additionalProperties: false
+      required: [slug, nameRu, nameRo]
+      properties:
+        slug:
+          { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 120 }
+        nameRu: { type: string, minLength: 1, maxLength: 120 }
+        nameRo: { type: string, minLength: 1, maxLength: 120 }
+    BrandUpdate:
+      type: object
+      additionalProperties: false
+      required: [slug, name]
+      properties:
+        slug:
+          { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 120 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+    AttributeUpdate:
+      type: object
+      additionalProperties: false
+      required: [nameRu, nameRo]
+      properties:
+        nameRu: { type: string, minLength: 1, maxLength: 120 }
+        nameRo: { type: string, minLength: 1, maxLength: 120 }
+        unit: { type: string, maxLength: 20 }
     InventoryOverview:
       type: object
       required: [warehouses, total, items]

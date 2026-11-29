@@ -97,4 +97,25 @@ Json::Value Repository::addReference(const std::string& kind,const Json::Value& 
     try { const auto rows=db_->execSqlSync(sql,encode(body),actor,correlation); Json::Value result; result["id"]=rows[0]["id"].as<std::string>(); return result; }
     catch(const drogon::orm::DrogonDbException&) { throw Error(409,"REFERENCE_CONFLICT","The reference could not be created. Refresh and check for duplicates"); }
 }
+Json::Value Repository::references() const {
+    const auto rows=db_->execSqlSync("SELECT admin_references_document()::text AS document");
+    return decode(rows[0]["document"].as<std::string>());
+}
+namespace {
+// Both functions answer with a document or with {failure}; the codes map to HTTP here.
+Json::Value referenceResult(const drogon::orm::Result& rows) {
+    auto result=decode(rows[0]["document"].as<std::string>());
+    if(!result.isMember("failure")) return result;
+    const auto failure=result["failure"].asString();
+    if(failure=="NOT_FOUND") throw Error(404,"NOT_FOUND","Reference not found");
+    if(failure=="IN_USE") throw Error(409,"REFERENCE_IN_USE","Products still use this reference");
+    throw Error(409,"REFERENCE_CONFLICT","The address is already used by another reference");
+}
+}
+Json::Value Repository::updateReference(const std::string& kind,const std::string& key,const Json::Value& body,const std::string& actor,const std::string& correlation) const {
+    return referenceResult(db_->execSqlSync("SELECT admin_reference_update($1,$2,$3::jsonb,$4::uuid,$5::uuid)::text AS document",kind,key,encode(body),actor,correlation));
+}
+Json::Value Repository::deleteReference(const std::string& kind,const std::string& key,const std::string& actor,const std::string& correlation) const {
+    return referenceResult(db_->execSqlSync("SELECT admin_reference_delete($1,$2,$3::uuid,$4::uuid)::text AS document",kind,key,actor,correlation));
+}
 }

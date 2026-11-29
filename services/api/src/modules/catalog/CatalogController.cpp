@@ -37,6 +37,17 @@ void registerRoutes(std::shared_ptr<Service> service,std::shared_ptr<auth::Servi
                 response->setStatusCode(drogon::k201Created); return response;
             });
         },{drogon::Post});
+        drogon::app().registerHandler("/api/v1/admin/"+kind+"/{1}",[service,auth,&executor,kind](const drogon::HttpRequestPtr& req,Reply&& cb,const std::string& key) {
+            dispatch(executor,req,std::move(cb),[=] {
+                auth->requireOrigin(req); const auto principal=auth->require(req,"products.write");
+                return drogon::HttpResponse::newHttpJsonResponse(req->method()==drogon::Delete
+                    ? service->deleteReference(kind,key,principal.id,requestId(req))
+                    : service->updateReference(kind,key,jsonBody(req),principal.id,requestId(req)));
+            });
+        },{drogon::Put,drogon::Delete});
     }
+    drogon::app().registerHandler("/api/v1/admin/references",[service,auth,&executor](const drogon::HttpRequestPtr& req,Reply&& cb) {
+        dispatch(executor,req,std::move(cb),[=] { auth->require(req,"products.read"); return drogon::HttpResponse::newHttpJsonResponse(service->references()); });
+    },{drogon::Get});
 }
 }
