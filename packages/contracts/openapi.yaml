@@ -22,6 +22,8 @@ tags:
     description: Owner-scoped customer cart with current prices and availability.
   - name: Orders
     description: Customer checkout and order operations.
+  - name: Loyalty
+    description: Customer levels and the discount they give on orders.
   - name: Health
     description: Process liveness and dependency readiness.
 paths:
@@ -346,6 +348,117 @@ paths:
       operationId: deleteAttribute
       summary: Delete a reference that no product uses
       tags: [Catalog]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: Deleted and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty:
+    get:
+      operationId: getLoyalty
+      summary: Customer levels and how purchases are counted
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: Levels from the lowest threshold up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLoyalty' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/period:
+    put:
+      operationId: saveLoyaltyPeriod
+      summary: Count purchases over all time or the last 12 months
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [period]
+              properties:
+                period: { type: string, enum: [all, year] }
+      responses:
+        '200':
+          description: Saved; the whole loyalty document is returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLoyalty' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/levels:
+    post:
+      operationId: createLoyaltyLevel
+      summary: Add a level above the first one
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoyaltyLevelDraft' }
+      responses:
+        '201':
+          description: Created and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/levels/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: updateLoyaltyLevel
+      summary: Change a level; the first one keeps the zero threshold
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoyaltyLevelDraft' }
+      responses:
+        '200':
+          description: Saved and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        default:
+          $ref: '#/components/responses/ApiError'
+    delete:
+      operationId: deleteLoyaltyLevel
+      summary: Delete a level other than the first one
+      tags: [Loyalty]
       security:
         - AdminSession: []
       responses:
@@ -803,6 +916,54 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    CustomerLevel:
+      type: object
+      additionalProperties: false
+      required: [name, discountPercent, discountMinor, spentMinor, next]
+      properties:
+        name: { type: string }
+        discountPercent: { type: integer, minimum: 0, maximum: 50 }
+        discountMinor:
+          type: integer
+          minimum: 0
+          description: What the level takes off the current cart
+        spentMinor:
+          type: integer
+          description: Paid for goods in received orders over the counted period
+        next:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [name, discountPercent, leftMinor]
+          properties:
+            name: { type: string }
+            discountPercent: { type: integer }
+            leftMinor: { type: integer }
+    AdminLoyalty:
+      type: object
+      required: [period, levels]
+      properties:
+        period: { type: string, enum: [all, year] }
+        levels:
+          type: array
+          items:
+            type: object
+            required: [id, nameRu, nameRo, thresholdMinor, discountPercent]
+            properties:
+              id: { type: string, format: uuid }
+              nameRu: { type: string }
+              nameRo: { type: string }
+              thresholdMinor: { type: integer }
+              discountPercent: { type: integer }
+    LoyaltyLevelDraft:
+      type: object
+      additionalProperties: false
+      required: [nameRu, nameRo, thresholdMinor, discountPercent]
+      properties:
+        nameRu: { type: string, minLength: 1, maxLength: 60 }
+        nameRo: { type: string, minLength: 1, maxLength: 60 }
+        thresholdMinor: { type: integer, minimum: 0, maximum: 100000000000 }
+        discountPercent: { type: integer, minimum: 0, maximum: 50 }
     AdminReferences:
       type: object
       required: [categories, brands, attributes]
@@ -977,13 +1138,15 @@ components:
     Checkout:
       type: object
       additionalProperties: false
-      required: [cart, itemsTotalMinor, courierPriceMinor, warehouses]
+      required: [cart, itemsTotalMinor, level, courierPriceMinor, warehouses]
       properties:
         cart:
           $ref: '#/components/schemas/CustomerCart'
         itemsTotalMinor:
           type: integer
           minimum: 0
+        level:
+          $ref: '#/components/schemas/CustomerLevel'
         courierPriceMinor:
           type: integer
           nullable: true
@@ -1052,6 +1215,8 @@ components:
           postalCode,
           comment,
           itemsTotalMinor,
+          discountMinor,
+          discountLabel,
           deliveryPriceMinor,
           totalMinor,
           currency,
@@ -1107,6 +1272,13 @@ components:
           nullable: true
         itemsTotalMinor:
           type: integer
+        discountMinor:
+          type: integer
+          minimum: 0
+          description: Loyalty level discount fixed when the order was placed
+        discountLabel:
+          type: string
+          nullable: true
         deliveryPriceMinor:
           type: integer
           nullable: true
@@ -1152,6 +1324,7 @@ components:
           createdAt,
           deliveryMethod,
           itemsTotalMinor,
+          discountMinor,
           deliveryPriceMinor,
           totalMinor,
           currency,
@@ -1174,6 +1347,10 @@ components:
           enum: [pickup, courier, post]
         itemsTotalMinor:
           type: integer
+        discountMinor:
+          type: integer
+          minimum: 0
+          description: Loyalty level discount fixed when the order was placed
         deliveryPriceMinor:
           type: integer
           nullable: true
@@ -1198,6 +1375,7 @@ components:
           recipientName,
           phone,
           itemsTotalMinor,
+          discountMinor,
           deliveryPriceMinor,
           totalMinor,
           currency,
@@ -1224,6 +1402,10 @@ components:
           type: string
         itemsTotalMinor:
           type: integer
+        discountMinor:
+          type: integer
+          minimum: 0
+          description: Loyalty level discount fixed when the order was placed
         deliveryPriceMinor:
           type: integer
           nullable: true
