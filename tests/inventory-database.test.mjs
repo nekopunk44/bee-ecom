@@ -259,3 +259,70 @@ test('reservations split stock across warehouses, replay safely, release and exp
     0,
   );
 });
+
+test('the stock overview lists variants per warehouse with warehouse totals', async () => {
+  const product = (
+    await db.query(
+      "INSERT INTO products(slug,status) VALUES('overview-smoker','active') RETURNING id",
+    )
+  ).rows[0].id;
+  await db.query(
+    "INSERT INTO product_translations(product_id,locale,name,description) VALUES($1,'ru','Дымарь обзорный','')",
+    [product],
+  );
+  const small = (
+    await db.query(
+      "INSERT INTO product_variants(product_id,sku,name,price_minor) VALUES($1,'OVERVIEW-S','Малый',100) RETURNING id",
+      [product],
+    )
+  ).rows[0].id;
+  await db.query(
+    "INSERT INTO product_variants(product_id,sku,name,price_minor,active) VALUES($1,'OVERVIEW-OFF','Снят',100,false)",
+    [product],
+  );
+  const north = (
+    await db.query(
+      "INSERT INTO warehouses(code,name) VALUES('overview-north','Север') RETURNING id",
+    )
+  ).rows[0].id;
+  await db.query('SELECT inventory_adjust($1,$2,5,$3,$4,$5)', [
+    north,
+    small,
+    actor,
+    randomUUID(),
+    'Приёмка',
+  ]);
+
+  const overview = (
+    await db.query(
+      "SELECT admin_inventory_document('overview-s',20,0) AS result",
+    )
+  ).rows[0].result;
+  assert.equal(overview.total, 1);
+  const [item] = overview.items;
+  assert.equal(item.name, 'Дымарь обзорный');
+  assert.equal(item.image, null);
+  // Inactive variants are left out: stock cannot be adjusted on them.
+  assert.deepEqual(
+    item.variants.map((v) => v.sku),
+    ['OVERVIEW-S'],
+  );
+  assert.deepEqual(item.variants[0].balances, [
+    { warehouseId: north, onHand: 5, reserved: 0 },
+  ]);
+  assert.deepEqual(
+    overview.warehouses.find((w) => w.id === north),
+    {
+      id: north,
+      code: 'overview-north',
+      name: 'Север',
+      onHand: 5,
+      reserved: 0,
+      positions: 1,
+    },
+  );
+  const byName = (
+    await db.query("SELECT admin_inventory_document('обзорн',20,0) AS result")
+  ).rows[0].result;
+  assert.ok(byName.items.some((entry) => entry.productId === product));
+});

@@ -107,6 +107,32 @@ paths:
                   replayed: { type: boolean }
         default:
           $ref: '#/components/responses/ApiError'
+  /api/v1/admin/inventory:
+    get:
+      operationId: getInventoryOverview
+      summary: Stock of active products per variant and warehouse
+      tags: [Inventory]
+      security:
+        - AdminSession: []
+      parameters:
+        - in: query
+          name: q
+          description: Part of the product name or of a SKU
+          schema: { type: string, maxLength: 120 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: Warehouse totals and one page of products with their stock
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryOverview' }
+        default:
+          $ref: '#/components/responses/ApiError'
   /api/v1/admin/warehouses:
     get:
       operationId: listWarehouses
@@ -621,6 +647,52 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    InventoryOverview:
+      type: object
+      required: [warehouses, total, items]
+      properties:
+        warehouses:
+          type: array
+          items:
+            type: object
+            required: [id, code, name, onHand, reserved, positions]
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string }
+              name: { type: string }
+              onHand: { type: integer }
+              reserved: { type: integer }
+              positions:
+                type: integer
+                description: Variants with something on hand at this warehouse
+        total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [productId, name, image, variants]
+            properties:
+              productId: { type: string, format: uuid }
+              name: { type: string }
+              image: { type: string, nullable: true }
+              variants:
+                type: array
+                items:
+                  type: object
+                  required: [id, sku, name, balances]
+                  properties:
+                    id: { type: string, format: uuid }
+                    sku: { type: string }
+                    name: { type: string }
+                    balances:
+                      type: array
+                      items:
+                        type: object
+                        required: [warehouseId, onHand, reserved]
+                        properties:
+                          warehouseId: { type: string, format: uuid }
+                          onHand: { type: integer }
+                          reserved: { type: integer }
     CustomerCart:
       type: object
       additionalProperties: false
