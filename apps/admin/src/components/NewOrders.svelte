@@ -69,7 +69,8 @@
                   <strong>Новый заказ {order.number}</strong>
                   <small
                     >{order.recipientName}, {way[order.deliveryMethod]}, {money.format(
-                      (order.totalMinor ?? order.itemsTotalMinor) / 100,
+                      (order.totalMinor ??
+                        order.itemsTotalMinor - order.discountMinor) / 100,
                     )} L</small
                   >
                 </span>

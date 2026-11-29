@@ -260,7 +260,7 @@
       kind: 'todo',
       text: `${line.name}, ${line.variantName}, ${line.quantity} шт`,
     }));
-    const sum = lei(o.totalMinor ?? o.itemsTotalMinor);
+    const sum = lei(o.totalMinor ?? o.itemsTotalMinor - o.discountMinor);
     switch (o.status) {
       case 'new':
         return {
@@ -464,7 +464,12 @@
                 >
               </span>
               <span class="end">
-                <b>{short(item.totalMinor ?? item.itemsTotalMinor)}</b>
+                <b
+                  >{short(
+                    item.totalMinor ??
+                      item.itemsTotalMinor - item.discountMinor,
+                  )}</b
+                >
                 <span class="pill {item.status}"
                   >{statusLabel[item.status]}</span
                 >
@@ -691,6 +696,12 @@
             <dt>Товары</dt>
             <dd>{lei(order.itemsTotalMinor)}</dd>
           </div>
+          {#if order.discountMinor > 0}
+            <div class="discount">
+              <dt>Скидка уровня «{order.discountLabel}»</dt>
+              <dd>−{lei(order.discountMinor)}</dd>
+            </div>
+          {/if}
           <div>
             <dt>Доставка</dt>
             <dd>
@@ -703,7 +714,11 @@
           </div>
           <div class="total">
             <dt>Итого</dt>
-            <dd>{lei(order.totalMinor ?? order.itemsTotalMinor)}</dd>
+            <dd>
+              {lei(
+                order.totalMinor ?? order.itemsTotalMinor - order.discountMinor,
+              )}
+            </dd>
           </div>
         </dl>
       </section>
@@ -1431,6 +1446,10 @@
   }
   .sum dd {
     margin: 0;
+  }
+  .sum .discount {
+    color: #4b3a00;
+    font-weight: 650;
   }
   .sum .total {
     align-items: baseline;
