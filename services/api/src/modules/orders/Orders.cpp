@@ -99,6 +99,15 @@ Json::Value Service::place(const std::string& customer, const std::string& idemp
     return result(rows);
 }
 
+// The choice waits on the cart; the database spends the points when the order is placed.
+Json::Value Service::useBonus(const std::string& customer, const Json::Value& body,
+                              const std::string& language) const {
+    if (!body.isObject() || !body["use"].isBool())
+        throw Error(422, "VALIDATION_FAILED", "«use» must be true or false");
+    db_->execSqlSync("SELECT checkout_use_bonus($1::uuid,$2)", customer, body["use"].asBool());
+    return checkout(customer, language);
+}
+
 Json::Value Service::list(const std::string& customer) const {
     const auto rows = db_->execSqlSync(
         "SELECT customer_orders_document($1::uuid)::text AS document", customer);
@@ -168,6 +177,19 @@ void registerRoutes(std::shared_ptr<Service> service,
                     service->checkout(principal.id, language));
             });
         }, {drogon::Get});
+
+    drogon::app().registerHandler("/api/v1/checkout/bonus",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireAuthOrigin(req);
+                const auto principal = auth->require(req);
+                const auto language = req->getParameter("locale").empty()
+                    ? "ru" : req->getParameter("locale");
+                locale(language);
+                return drogon::HttpResponse::newHttpJsonResponse(
+                    service->useBonus(principal.id, jsonBody(req), language));
+            });
+        }, {drogon::Put});
 
     drogon::app().registerHandler("/api/v1/orders",
         [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {

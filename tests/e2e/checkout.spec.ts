@@ -28,6 +28,7 @@ const checkout = {
     spentMinor: 0,
     next: { name: 'Пасечник', discountPercent: 3, leftMinor: 500000 },
   },
+  bonus: { enabled: false, balance: 0, usable: 0, use: false, earnPercent: 3 },
   courierPriceMinor: 5000,
   warehouses: [
     { id: mainWarehouse, name: 'Кишинёв, Мунчештская 15', ready: true },
@@ -61,6 +62,7 @@ function placedOrder(status: 'new' | 'cancelled' = 'new') {
     itemsTotalMinor: 250100,
     discountMinor: 0,
     discountLabel: null,
+    bonusMinor: 0,
     deliveryPriceMinor: 5000,
     totalMinor: 255100,
     currency: 'MDL',
@@ -302,4 +304,34 @@ test('скидка уровня видна в оформлении и умень
   await expect(
     page.getByText('до уровня «Мастер» со скидкой 5%', { exact: false }),
   ).toBeVisible();
+});
+
+test('баллы включаются переключателем и уменьшают итог', async ({ page }) => {
+  let use = false;
+  const withBonus = () => ({
+    ...checkout,
+    bonus: { enabled: true, balance: 150, usable: 150, use, earnPercent: 3 },
+  });
+  await page.route(
+    (url) => url.pathname === '/api/v1/checkout',
+    (route) => route.fulfill({ json: withBonus() }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/checkout/bonus',
+    (route) => {
+      use = route.request().postDataJSON().use;
+      return route.fulfill({ json: withBonus() });
+    },
+  );
+  await page.goto('http://127.0.0.1:4321/ru/checkout/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  const toggle = page.getByRole('switch', { name: /Оплатить баллами 150 L/ });
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(use).toBe(true);
+  const summary = page.locator('dl').filter({ hasText: 'Итого' });
+  await expect(summary.getByText('Оплачено баллами')).toBeVisible();
+  // 2 501,00 − 150,00 баллами + 50,00 доставки курьером
+  await expect(summary.getByText(/2\s401,00/)).toBeVisible();
 });

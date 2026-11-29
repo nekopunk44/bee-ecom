@@ -3,6 +3,7 @@
   import type { components } from '@bee/api-client';
   import { api, errorText } from '../lib/catalog';
   import Icon from './Icon.svelte';
+  import BonusPanel from './BonusPanel.svelte';
   /*
    * Лояльность, первая вкладка — уровни покупателей: лестница от новичка вверх,
    * строка раскрывает правку под собой. Справа видно, как уровень покажется
@@ -19,6 +20,7 @@
   let { onExpired, tools }: { onExpired: () => void; tools?: Snippet } =
     $props();
 
+  let tab = $state<'levels' | 'bonus'>('levels');
   let data = $state<Loyalty>({ period: 'all', levels: [] });
   let open = $state(''); // id раскрытого уровня или «new»
   let draft = $state<Draft>(blank());
@@ -279,131 +281,151 @@
 
 <header class="head">
   <h1>Лояльность</h1>
+  <div class="tabs" role="tablist" aria-label="Раздел лояльности">
+    {#each [['levels', 'Уровни'], ['bonus', 'Бонусы']] as const as [value, label] (value)}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === value}
+        onclick={() => {
+          tab = value;
+          error = '';
+          notice = '';
+        }}>{label}</button
+      >
+    {/each}
+  </div>
   <span class="spacer"></span>
   {@render tools?.()}
 </header>
 
-{#if error}<p role="alert" class="message error">{error}</p>{/if}
-{#if notice}<p role="status" class="message">{notice}</p>{/if}
+{#if tab === 'bonus'}
+  <BonusPanel {onExpired} />
+{:else}
+  {#if error}<p role="alert" class="message error">{error}</p>{/if}
+  {#if notice}<p role="status" class="message">{notice}</p>{/if}
 
-<div class="columns">
-  <section class="levels" aria-labelledby="levels-title" aria-busy={loading}>
-    <div class="levels-head">
-      <div>
-        <h2 id="levels-title">Уровни покупателей</h2>
-        <span
-          >Чем больше покупатель купил, тем выше уровень и скидка на весь заказ.</span
-        >
-      </div>
-      <button
-        class="ghost"
-        type="button"
-        aria-expanded={open === 'new'}
-        onclick={() => toggle(null)}
-        ><Icon name={open === 'new' ? 'close' : 'plus'} size={16} />{open ===
-        'new'
-          ? 'Отмена'
-          : 'Новый уровень'}</button
-      >
-    </div>
-
-    {#if open === 'new'}
-      <div class="new-box">{@render editor(null)}</div>
-    {/if}
-
-    <ol>
-      {#each data.levels as level, index (level.id)}
-        {@const isOpen = open === level.id}
-        <li class:open={isOpen}>
-          <button
-            class="row"
-            type="button"
-            aria-expanded={isOpen}
-            onclick={() => toggle(level)}
-          >
-            <span
-              class="hex {tone(index, data.levels.length)}"
-              aria-hidden="true"
-              ><svg viewBox="0 0 30 34"
-                ><polygon points="15,1 29,9 29,25 15,33 1,25 1,9"
-                ></polygon></svg
-              ><b>{index + 1}</b></span
-            >
-            <span class="names">
-              <strong>{level.nameRu}</strong>
-              <small>{sub(level)}</small>
-            </span>
-            <span class="off">{off(level.discountPercent)}</span>
-            <span class="chev" aria-hidden="true"
-              ><Icon name="arrow" size={18} /></span
-            >
-          </button>
-          {#if isOpen}
-            <div class="open-box">{@render editor(level)}</div>
-          {/if}
-        </li>
-      {/each}
-    </ol>
-
-    <div class="period">
-      <span id="period-label">Сумму покупок считаем</span>
-      <div class="segmented" role="radiogroup" aria-labelledby="period-label">
-        {#each [['all', 'За всё время'], ['year', 'За 12 месяцев']] as const as [value, label] (value)}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={data.period === value}
-            disabled={busy}
-            onclick={() => period(value)}>{label}</button
-          >
-        {/each}
-      </div>
-      <small>Учитываем только полученные заказы. Отменённые не считаются.</small
-      >
-    </div>
-  </section>
-
-  <!-- Как уровень видит покупатель. -->
-  <section class="preview" aria-labelledby="preview-title">
-    <h2 id="preview-title">Так уровень видит покупатель</h2>
-    {#if previewLevel}
-      {@const shown = previewLevel.id === open ? draft : null}
-      <div class="me">
-        <span
-          class="hex big {tone(previewIndex, data.levels.length)}"
-          aria-hidden="true"
-          ><svg viewBox="0 0 30 34"
-            ><polygon points="15,1 29,9 29,25 15,33 1,25 1,9"></polygon></svg
-          ><b>{previewIndex + 1}</b></span
-        >
-        <span class="me-text">
-          <strong>{shown?.nameRu || previewLevel.nameRu}</strong>
+  <div class="columns">
+    <section class="levels" aria-labelledby="levels-title" aria-busy={loading}>
+      <div class="levels-head">
+        <div>
+          <h2 id="levels-title">Уровни покупателей</h2>
           <span
-            >{(shown?.discountPercent ?? previewLevel.discountPercent)
-              ? `Скидка ${shown?.discountPercent ?? previewLevel.discountPercent}% на весь заказ`
-              : 'Скидки пока нет'}</span
-          >
-        </span>
-      </div>
-      {#if nextLevel}
-        <div class="progress">
-          <span class="bar" aria-hidden="true"><span></span></span>
-          <span
-            >Ещё {money.format(
-              (nextLevel.thresholdMinor - previewLevel.thresholdMinor) / 200,
-            )} L покупок до уровня «{nextLevel.nameRu}»</span
+            >Чем больше покупатель купил, тем выше уровень и скидка на весь
+            заказ.</span
           >
         </div>
-      {:else}
-        <p class="top">Самый высокий уровень.</p>
+        <button
+          class="ghost"
+          type="button"
+          aria-expanded={open === 'new'}
+          onclick={() => toggle(null)}
+          ><Icon name={open === 'new' ? 'close' : 'plus'} size={16} />{open ===
+          'new'
+            ? 'Отмена'
+            : 'Новый уровень'}</button
+        >
+      </div>
+
+      {#if open === 'new'}
+        <div class="new-box">{@render editor(null)}</div>
       {/if}
-    {/if}
-    <p class="hint">
-      Скидка уровня видна при оформлении и закрепляется на заказе. Изменения
-      уровней не трогают уже оформленные заказы.
-    </p>
-  </section>
-</div>
+
+      <ol>
+        {#each data.levels as level, index (level.id)}
+          {@const isOpen = open === level.id}
+          <li class:open={isOpen}>
+            <button
+              class="row"
+              type="button"
+              aria-expanded={isOpen}
+              onclick={() => toggle(level)}
+            >
+              <span
+                class="hex {tone(index, data.levels.length)}"
+                aria-hidden="true"
+                ><svg viewBox="0 0 30 34"
+                  ><polygon points="15,1 29,9 29,25 15,33 1,25 1,9"
+                  ></polygon></svg
+                ><b>{index + 1}</b></span
+              >
+              <span class="names">
+                <strong>{level.nameRu}</strong>
+                <small>{sub(level)}</small>
+              </span>
+              <span class="off">{off(level.discountPercent)}</span>
+              <span class="chev" aria-hidden="true"
+                ><Icon name="arrow" size={18} /></span
+              >
+            </button>
+            {#if isOpen}
+              <div class="open-box">{@render editor(level)}</div>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+
+      <div class="period">
+        <span id="period-label">Сумму покупок считаем</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="period-label">
+          {#each [['all', 'За всё время'], ['year', 'За 12 месяцев']] as const as [value, label] (value)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={data.period === value}
+              disabled={busy}
+              onclick={() => period(value)}>{label}</button
+            >
+          {/each}
+        </div>
+        <small
+          >Учитываем только полученные заказы. Отменённые не считаются.</small
+        >
+      </div>
+    </section>
+
+    <!-- Как уровень видит покупатель. -->
+    <section class="preview" aria-labelledby="preview-title">
+      <h2 id="preview-title">Так уровень видит покупатель</h2>
+      {#if previewLevel}
+        {@const shown = previewLevel.id === open ? draft : null}
+        <div class="me">
+          <span
+            class="hex big {tone(previewIndex, data.levels.length)}"
+            aria-hidden="true"
+            ><svg viewBox="0 0 30 34"
+              ><polygon points="15,1 29,9 29,25 15,33 1,25 1,9"></polygon></svg
+            ><b>{previewIndex + 1}</b></span
+          >
+          <span class="me-text">
+            <strong>{shown?.nameRu || previewLevel.nameRu}</strong>
+            <span
+              >{(shown?.discountPercent ?? previewLevel.discountPercent)
+                ? `Скидка ${shown?.discountPercent ?? previewLevel.discountPercent}% на весь заказ`
+                : 'Скидки пока нет'}</span
+            >
+          </span>
+        </div>
+        {#if nextLevel}
+          <div class="progress">
+            <span class="bar" aria-hidden="true"><span></span></span>
+            <span
+              >Ещё {money.format(
+                (nextLevel.thresholdMinor - previewLevel.thresholdMinor) / 200,
+              )} L покупок до уровня «{nextLevel.nameRu}»</span
+            >
+          </div>
+        {:else}
+          <p class="top">Самый высокий уровень.</p>
+        {/if}
+      {/if}
+      <p class="hint">
+        Скидка уровня видна при оформлении и закрепляется на заказе. Изменения
+        уровней не трогают уже оформленные заказы.
+      </p>
+    </section>
+  </div>
+{/if}
 
 <style>
   .head {
@@ -423,6 +445,32 @@
   }
   .spacer {
     flex: 1;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border-radius: var(--radius-pill);
+    background: #e9e3d3;
+  }
+  .tabs button {
+    min-height: 2.375rem;
+    padding: 0 1.25rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 0.25s,
+      color 0.25s;
+  }
+  .tabs [aria-selected='true'] {
+    background: var(--color-ink);
+    color: #ffffff;
   }
   .message {
     margin: 0 0 1rem;

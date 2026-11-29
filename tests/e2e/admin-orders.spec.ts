@@ -40,6 +40,7 @@ function makeOrder(status: string, extra: Record<string, unknown> = {}) {
     itemsTotalMinor: 25000,
     discountMinor: 0,
     discountLabel: null,
+    bonusMinor: 0,
     deliveryPriceMinor: null,
     totalMinor: null,
     currency: 'MDL',

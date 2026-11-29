@@ -473,6 +473,125 @@ paths:
                   deleted: { type: boolean }
         default:
           $ref: '#/components/responses/ApiError'
+  /api/v1/checkout/bonus:
+    put:
+      operationId: useCheckoutBonus
+      summary: Pay part of the next order with bonus points, or not
+      tags: [Orders]
+      security:
+        - CustomerSession: []
+      parameters:
+        - in: query
+          name: locale
+          schema: { type: string, enum: [ru, ro] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [use]
+              properties:
+                use: { type: boolean }
+      responses:
+        '200':
+          description: The checkout with the choice applied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Checkout' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/bonus:
+    get:
+      operationId: getBonusSettings
+      summary: Bonus point rules
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: Current rules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminBonus' }
+        default:
+          $ref: '#/components/responses/ApiError'
+    put:
+      operationId: saveBonusSettings
+      summary: Change bonus point rules
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminBonus' }
+      responses:
+        '200':
+          description: Saved and audited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminBonus' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/customers:
+    get:
+      operationId: findBonusCustomers
+      summary: Customers by email or by the phone from their orders
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Up to eight customers with their balance
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BonusCustomer' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/customers/{id}/points:
+    post:
+      operationId: adjustBonusPoints
+      summary: Add or take points by hand with a reason the customer sees
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [points, reason]
+              properties:
+                points: { type: integer, minimum: -100000, maximum: 100000 }
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: The new balance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [balance]
+                properties:
+                  balance: { type: integer }
+        default:
+          $ref: '#/components/responses/ApiError'
   /api/v1/auth/login:
     $ref: './catalog.json#/endpoints/login'
   /api/v1/auth/register:
@@ -916,6 +1035,49 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    CustomerBonus:
+      type: object
+      additionalProperties: false
+      required: [enabled, balance, usable, use, earnPercent]
+      properties:
+        enabled: { type: boolean }
+        balance: { type: integer, description: Points available now }
+        usable: { type: integer, description: Points this cart may take }
+        use:
+          { type: boolean, description: The customer chose to pay with points }
+        earnPercent: { type: integer }
+    AdminBonus:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          enabled,
+          earnPercent,
+          payPercent,
+          signupPoints,
+          expireMonths,
+          excludePaid,
+        ]
+      properties:
+        enabled: { type: boolean }
+        earnPercent: { type: integer, minimum: 0, maximum: 50 }
+        payPercent: { type: integer, minimum: 0, maximum: 100 }
+        signupPoints: { type: integer, minimum: 0, maximum: 100000 }
+        expireMonths:
+          type: integer
+          minimum: 0
+          maximum: 120
+          description: 0 means points never expire
+        excludePaid: { type: boolean }
+    BonusCustomer:
+      type: object
+      required: [id, email, name, phone, balance]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        name: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        balance: { type: integer }
     CustomerLevel:
       type: object
       additionalProperties: false
@@ -1138,7 +1300,8 @@ components:
     Checkout:
       type: object
       additionalProperties: false
-      required: [cart, itemsTotalMinor, level, courierPriceMinor, warehouses]
+      required:
+        [cart, itemsTotalMinor, level, bonus, courierPriceMinor, warehouses]
       properties:
         cart:
           $ref: '#/components/schemas/CustomerCart'
@@ -1147,6 +1310,8 @@ components:
           minimum: 0
         level:
           $ref: '#/components/schemas/CustomerLevel'
+        bonus:
+          $ref: '#/components/schemas/CustomerBonus'
         courierPriceMinor:
           type: integer
           nullable: true
@@ -1217,6 +1382,7 @@ components:
           itemsTotalMinor,
           discountMinor,
           discountLabel,
+          bonusMinor,
           deliveryPriceMinor,
           totalMinor,
           currency,
@@ -1275,10 +1441,16 @@ components:
         discountMinor:
           type: integer
           minimum: 0
-          description: Loyalty level discount fixed when the order was placed
+          description: >-
+            Fixed when the order was placed. In an order it is the level discount;
+            in order lists it also includes the points paid
         discountLabel:
           type: string
           nullable: true
+        bonusMinor:
+          type: integer
+          minimum: 0
+          description: Paid with bonus points, 1 point = 1 lei
         deliveryPriceMinor:
           type: integer
           nullable: true
@@ -1350,7 +1522,9 @@ components:
         discountMinor:
           type: integer
           minimum: 0
-          description: Loyalty level discount fixed when the order was placed
+          description: >-
+            Fixed when the order was placed. In an order it is the level discount;
+            in order lists it also includes the points paid
         deliveryPriceMinor:
           type: integer
           nullable: true
@@ -1405,7 +1579,9 @@ components:
         discountMinor:
           type: integer
           minimum: 0
-          description: Loyalty level discount fixed when the order was placed
+          description: >-
+            Fixed when the order was placed. In an order it is the level discount;
+            in order lists it also includes the points paid
         deliveryPriceMinor:
           type: integer
           nullable: true

@@ -86,3 +86,81 @@ test('levels are added, edited in place, and the first level stays at zero', asy
   ).toBeVisible();
   expect(writes.at(-1)?.body).toEqual({ period: 'year' });
 });
+
+test('bonus rules are saved and points are added by hand with a reason', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/auth/session', (route) =>
+    route.fulfill({
+      json: { email: 'manager@example.test', permissions: ['loyalty.manage'] },
+    }),
+  );
+  let settings = {
+    enabled: false,
+    earnPercent: 3,
+    payPercent: 30,
+    signupPoints: 100,
+    expireMonths: 12,
+    excludePaid: true,
+  };
+  const customer = {
+    id: '33333333-3333-4333-8333-333333333333',
+    email: 'ion@example.test',
+    name: 'Ион Попеску',
+    phone: '+37369111222',
+    balance: 20,
+  };
+  const sent: unknown[] = [];
+  await page.route(/\/api\/v1\/admin\/loyalty/, (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/bonus')) {
+      if (request.method() === 'PUT') {
+        settings = request.postDataJSON();
+        sent.push(settings);
+      }
+      return route.fulfill({ json: settings });
+    }
+    if (url.pathname.endsWith('/customers'))
+      return route.fulfill({
+        json: url.searchParams.get('q') === '069111' ? [customer] : [],
+      });
+    if (url.pathname.endsWith('/points')) {
+      const body = request.postDataJSON();
+      sent.push(body);
+      return route.fulfill({ json: { balance: 20 + body.points } });
+    }
+    return route.fulfill({ json: { period: 'all', levels: [] } });
+  });
+
+  await page.goto('http://127.0.0.1:4173');
+  await page.getByRole('tab', { name: 'Бонусы' }).click();
+  const on = page.getByRole('switch', { name: 'Выключены' });
+  await on.click();
+  await page.getByLabel('Оплатить баллами до').fill('25');
+  await page.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(page.getByText('Правила баллов сохранены.')).toBeVisible();
+  expect(sent.at(-1)).toEqual({ ...settings, enabled: true, payPercent: 25 });
+
+  await page.getByLabel('Покупатель').fill('069111');
+  await page.getByRole('button', { name: 'Найти' }).click();
+  await page.getByRole('button', { name: /Ион Попеску/ }).click();
+  await expect(
+    page.getByRole('button', { name: 'Начислить 50' }),
+  ).toBeDisabled();
+  await page
+    .getByLabel('Причина, её увидит покупатель')
+    .fill('Извините за задержку');
+  await page.getByRole('button', { name: 'Начислить 50' }).click();
+  await expect(
+    page.getByText('Начислено 50 баллов. Теперь у покупателя 70.'),
+  ).toBeVisible();
+  expect(sent.at(-1)).toEqual({ points: 50, reason: 'Извините за задержку' });
+  // Now 70 points: taking 50 is allowed, taking 80 is not
+  await expect(page.getByRole('button', { name: 'Списать 50' })).toBeDisabled();
+  await page.getByLabel('Причина, её увидит покупатель').fill('Ошибка');
+  await expect(page.getByRole('button', { name: 'Списать 50' })).toBeEnabled();
+  for (let i = 0; i < 3; i++)
+    await page.getByRole('button', { name: 'Больше' }).click();
+  await expect(page.getByRole('button', { name: 'Списать 80' })).toBeDisabled();
+});
