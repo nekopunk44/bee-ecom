@@ -20,6 +20,7 @@ import {
   SphereGeometry,
   Sprite,
   SpriteMaterial,
+  type Texture,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -123,13 +124,17 @@ export function startHiveStory(options: StoryOptions): (() => void) | null {
   const fog = new Fog(palette.night, 20, 60);
   scene.fog = fog;
   // Рассеянный свет «комнаты»: краска и жесть крыши получают живые отражения.
-  const pmrem = new PMREMGenerator(renderer);
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
-  scene.environment = environment;
-  scene.environmentIntensity = 0.3;
+  // Программному WebGL он не по силам — там вместо него чуть ярче небо.
+  let environment: Texture | null = null;
+  if (!software) {
+    const pmrem = new PMREMGenerator(renderer);
+    environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    scene.environment = environment;
+    scene.environmentIntensity = 0.3;
+  }
   const camera = new PerspectiveCamera(30, 1, 0.1, 200);
-  scene.add(new HemisphereLight('#fff2c7', palette.night, 1));
+  scene.add(new HemisphereLight('#fff2c7', palette.night, software ? 1.6 : 1));
   const key = new DirectionalLight('#fff4e0', 3.2);
   key.position.set(6, 12, 9);
   key.castShadow = !lowPower;
@@ -650,7 +655,7 @@ export function startHiveStory(options: StoryOptions): (() => void) | null {
     window.removeEventListener('pointermove', onMove);
     options.story.removeEventListener('pointerdown', onDown);
     options.canvas.removeEventListener('webglcontextlost', lost);
-    environment.dispose();
+    environment?.dispose();
     renderer.dispose();
   }
   function lost(event: Event) {
