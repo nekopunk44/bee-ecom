@@ -116,4 +116,33 @@ Json::Value Service::addReference(const std::string& kind,const Json::Value& bod
     else { text(body,"nameRu",1,120); text(body,"nameRo",1,120); }
     return repository_->addReference(kind,body,actor,correlation);
 }
+namespace {
+void referenceKey(const std::string& kind,const std::string& key) {
+    static const std::regex code("^[a-z][a-z0-9_]{0,39}$");
+    if(kind=="attributes" ? !std::regex_match(key,code) : !uuid(key)) throw Error(404,"NOT_FOUND","Reference not found");
+}
+}
+Json::Value Service::updateReference(const std::string& kind,const std::string& key,const Json::Value& body,const std::string& actor,const std::string& correlation) const {
+    static const std::regex slug("^[a-z0-9]+(-[a-z0-9]+)*$");
+    referenceKey(kind,key);
+    if(!body.isObject()) throw Error(422,"VALIDATION_FAILED","A JSON object is required");
+    Json::Value clean(Json::objectValue);
+    if(kind=="attributes") {
+        // The code is the key itself: products store it, so it never changes.
+        text(body,"nameRu",1,120); text(body,"nameRo",1,120);
+        clean["unit"]=body.isMember("unit")?(text(body,"unit",0,20),body["unit"]):Json::Value("");
+    } else {
+        text(body,"slug",1,120);
+        if(!std::regex_match(body["slug"].asString(),slug)) throw Error(422,"VALIDATION_FAILED","Invalid slug");
+        clean["slug"]=body["slug"];
+        if(kind=="brands") { text(body,"name",1,120); clean["name"]=body["name"]; }
+        else { text(body,"nameRu",1,120); text(body,"nameRo",1,120); }
+    }
+    if(kind!="brands") { clean["nameRu"]=body["nameRu"]; clean["nameRo"]=body["nameRo"]; }
+    return repository_->updateReference(kind,key,clean,actor,correlation);
+}
+Json::Value Service::deleteReference(const std::string& kind,const std::string& key,const std::string& actor,const std::string& correlation) const {
+    referenceKey(kind,key);
+    return repository_->deleteReference(kind,key,actor,correlation);
+}
 }
