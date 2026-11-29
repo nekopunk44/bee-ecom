@@ -18,6 +18,13 @@
     image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15.5 9.5h.01',
     arrow: 'M9 6l6 6-6 6',
     check: 'M5 12.5l4.5 4.5L19 7.5',
+    courier:
+      'M3 6h11v10H3z M14 9h4l3 3v4h-7 M7 19.3a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z M17 19.3a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
+    pickup: 'M3 10 12 4l9 6v10H3z M9 20v-6h6v6',
+    post: 'M3 6h18v12H3z M3 7l9 6 9-6',
+    phone:
+      'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
+    next: 'M5 12h14 M13 6l6 6-6 6',
   } as const;
   let { name, size = 20 }: { name: keyof typeof paths; size?: number } =
     $props();

@@ -613,8 +613,8 @@
     .content {
       padding-bottom: 7rem;
     }
-    /* В редакторе товара внизу экрана — его панель сохранения, а не меню. */
-    :global(html[data-editing]) nav {
+    /* В редакторе товара и в открытом заказе внизу экрана — их кнопка, а не меню. */
+    :global(html:is([data-editing], [data-order-open])) nav {
       display: none;
     }
   }

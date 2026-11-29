@@ -456,10 +456,23 @@ paths:
       parameters:
         - in: query
           name: status
+          description: >-
+            One status, or a group: active is confirmed, ready and shipped;
+            closed is completed and cancelled
           schema:
             {
               type: string,
-              enum: [new, confirmed, ready, shipped, completed, cancelled],
+              enum:
+                [
+                  new,
+                  confirmed,
+                  ready,
+                  shipped,
+                  completed,
+                  cancelled,
+                  active,
+                  closed,
+                ],
             }
         - in: query
           name: q

@@ -1655,7 +1655,8 @@ export interface operations {
     listAdminOrders: {
         parameters: {
             query?: {
-                status?: "new" | "confirmed" | "ready" | "shipped" | "completed" | "cancelled";
+                /** @description One status, or a group: active is confirmed, ready and shipped; closed is completed and cancelled */
+                status?: "new" | "confirmed" | "ready" | "shipped" | "completed" | "cancelled" | "active" | "closed";
                 /** @description Part of the order number, the recipient's name or phone */
                 q?: string;
                 limit?: number;

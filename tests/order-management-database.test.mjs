@@ -624,6 +624,26 @@ test('admin_orders_document filters, searches, counts statuses, and paginates', 
   assert.ok(byStatus.items.some((item) => item.id === fixtures[1].id));
   assert.ok(byStatus.items.every((item) => item.status === 'confirmed'));
 
+  // Вкладки очереди: «в работе» — подтверждённые, собранные и отправленные.
+  const active = (
+    await db.query("SELECT admin_orders_document('active',NULL,25,0) AS r")
+  ).rows[0].r;
+  assert.ok(active.items.some((item) => item.id === fixtures[1].id));
+  assert.ok(
+    active.items.every((item) =>
+      ['confirmed', 'ready', 'shipped'].includes(item.status),
+    ),
+  );
+  const closed = (
+    await db.query("SELECT admin_orders_document('closed',NULL,25,0) AS r")
+  ).rows[0].r;
+  assert.ok(
+    closed.items.every((item) =>
+      ['completed', 'cancelled'].includes(item.status),
+    ),
+  );
+  assert.ok(!closed.items.some((item) => item.id === fixtures[1].id));
+
   const byNumber = (
     await db.query('SELECT admin_orders_document(NULL,$1,25,0) AS r', [
       fixtures[0].number.slice(-3),

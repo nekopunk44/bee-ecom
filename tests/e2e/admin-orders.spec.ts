@@ -140,17 +140,21 @@ test('courier order progresses from new to shipped', async ({ page }) => {
   // The user has no products.read → workspace opens on «Заказы» tab
   await expect(page.getByRole('button', { name: 'Заказы' })).toBeVisible();
 
-  // «Новые» filter shows count 1
+  // Filters are names only; the number of new orders lives on the bell
   await expect(
-    page.getByRole('button', { name: /Новые/ }).getByText('1'),
+    page.getByRole('button', { name: 'Новые', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Уведомления: 1 новый заказ' }),
   ).toBeVisible();
 
-  // The order number appears in the table
-  await expect(page.getByText(ORDER_NUMBER)).toBeVisible();
-
-  // Open the order
-  await page.getByRole('button', { name: 'Открыть' }).click();
-  await expect(page.getByText(`Заказ ${ORDER_NUMBER}`)).toBeVisible();
+  // On a wide screen the first order of the queue opens on the right
+  await expect(
+    page.getByRole('button', { name: `Заказ ${ORDER_NUMBER}, Иван Иванов` }),
+  ).toHaveAttribute('aria-current', 'true');
+  await expect(
+    page.getByRole('heading', { name: ORDER_NUMBER, exact: true }),
+  ).toBeVisible();
 
   // --- new → confirmed: type delivery price and click «Подтвердить» ---
   await page.getByLabel('Цена доставки, леев').fill('45,50');
@@ -165,16 +169,16 @@ test('courier order progresses from new to shipped', async ({ page }) => {
     deliveryPriceMinor: 4550,
   });
 
-  // After confirming, the «Собран» button appears
+  // After confirming, the next step is to pack the order
   await expect(
-    page.getByRole('button', { name: 'Собран', exact: true }),
+    page.getByRole('button', { name: 'Заказ собран', exact: true }),
   ).toBeVisible();
 
   // --- confirmed → ready ---
   const readyPromise = page.waitForRequest(
     (req) => req.url().includes('/status') && req.method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Собран', exact: true }).click();
+  await page.getByRole('button', { name: 'Заказ собран', exact: true }).click();
   const readyReq = await readyPromise;
   expect(readyReq.postDataJSON()).toEqual({ from: 'confirmed', to: 'ready' });
 
@@ -186,7 +190,9 @@ test('courier order progresses from new to shipped', async ({ page }) => {
   const shippedPromise = page.waitForRequest(
     (req) => req.url().includes('/status') && req.method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Отправлен', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Заказ отправлен', exact: true })
+    .click();
   const shippedReq = await shippedPromise;
   expect(shippedReq.postDataJSON()).toEqual({
     from: 'ready',
@@ -239,8 +245,10 @@ test('stale order: 409 shows alert and re-fetches order', async ({ page }) => {
   );
 
   await page.goto('http://127.0.0.1:4173');
-  await page.getByRole('button', { name: 'Открыть' }).click();
-  await expect(page.getByText(`Заказ ${ORDER_NUMBER}`)).toBeVisible();
+  await page.getByRole('button', { name: `Заказ ${ORDER_NUMBER}` }).click();
+  await expect(
+    page.getByRole('heading', { name: ORDER_NUMBER, exact: true }),
+  ).toBeVisible();
 
   const callsBefore = detailCallCount;
   await page.getByRole('button', { name: 'Подтвердить' }).click();
@@ -291,8 +299,10 @@ test('cancellation requires confirmation', async ({ page }) => {
   );
 
   await page.goto('http://127.0.0.1:4173');
-  await page.getByRole('button', { name: 'Открыть' }).click();
-  await expect(page.getByText(`Заказ ${ORDER_NUMBER}`)).toBeVisible();
+  await page.getByRole('button', { name: `Заказ ${ORDER_NUMBER}` }).click();
+  await expect(
+    page.getByRole('heading', { name: ORDER_NUMBER, exact: true }),
+  ).toBeVisible();
 
   // First click shows the confirmation button, does NOT call the API
   await page.getByRole('button', { name: 'Отменить заказ' }).click();
@@ -335,8 +345,10 @@ test('orders.read-only: order is visible but action buttons are absent', async (
   });
 
   await page.goto('http://127.0.0.1:4173');
-  await page.getByRole('button', { name: 'Открыть' }).click();
-  await expect(page.getByText(`Заказ ${ORDER_NUMBER}`)).toBeVisible();
+  await page.getByRole('button', { name: `Заказ ${ORDER_NUMBER}` }).click();
+  await expect(
+    page.getByRole('heading', { name: ORDER_NUMBER, exact: true }),
+  ).toBeVisible();
 
   // Order details are visible
   await expect(
@@ -350,4 +362,28 @@ test('orders.read-only: order is visible but action buttons are absent', async (
   await expect(
     page.getByRole('button', { name: 'Отменить заказ' }),
   ).not.toBeVisible();
+});
+
+test('queue tabs ask for status groups', async ({ page }) => {
+  await routeSession(page, ['orders.read']);
+  const asked: (string | null)[] = [];
+  await page.route('**/api/v1/admin/orders*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.match(/\/orders\/[^/]+$/)) {
+      await route.fulfill({ json: makeOrder('new') });
+      return;
+    }
+    asked.push(url.searchParams.get('status'));
+    await route.fulfill({
+      json: { items: [{ ...summary }], total: 1, counts: makeCounts(1) },
+    });
+  });
+  await page.goto('http://127.0.0.1:4173');
+  await page.getByRole('button', { name: 'В работе', exact: true }).click();
+  await expect.poll(() => asked).toContain('active');
+  await page.getByRole('button', { name: 'Закрытые', exact: true }).click();
+  await expect.poll(() => asked).toContain('closed');
+  await expect(
+    page.getByRole('button', { name: 'Закрытые', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
 });
