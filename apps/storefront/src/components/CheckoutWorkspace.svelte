@@ -58,6 +58,9 @@
       courierLater: 'Стоимость сообщим при подтверждении',
       postLater: 'По тарифу почты, при получении',
       total: 'Итого',
+      levelDiscount: 'Скидка уровня',
+      nextLevel: (name: string, percent: number, left: string) =>
+        `Ещё ${left} покупок до уровня «${name}» со скидкой ${percent}%.`,
       totalPlusDelivery: 'плюс доставка',
       short: (available: number) =>
         available < 1 ? 'Нет в наличии' : `Доступно только ${available}`,
@@ -121,6 +124,9 @@
       courierLater: 'Costul îl comunicăm la confirmare',
       postLater: 'Conform tarifului poștal, la primire',
       total: 'Total',
+      levelDiscount: 'Reducerea nivelului',
+      nextLevel: (name: string, percent: number, left: string) =>
+        `Încă ${left} de cumpărături până la nivelul «${name}» cu reducere de ${percent}%.`,
       totalPlusDelivery: 'plus livrarea',
       short: (available: number) =>
         available < 1 ? 'Indisponibil' : `Disponibil doar ${available}`,
@@ -203,7 +209,10 @@
 
   // Итог плавно досчитывает, когда меняется способ доставки.
   const shownTotal = Tween.of(
-    () => (checkout?.itemsTotalMinor ?? 0) + (deliveryMinor ?? 0),
+    () =>
+      (checkout?.itemsTotalMinor ?? 0) -
+      (checkout?.level.discountMinor ?? 0) +
+      (deliveryMinor ?? 0),
     {
       duration: () => (prefersReducedMotion.current ? 0 : 420),
       easing: cubicOut,
@@ -526,6 +535,12 @@
             <dt>{copy.items}</dt>
             <dd>{formatMoney(locale, checkout.itemsTotalMinor)}</dd>
           </div>
+          {#if checkout.level.discountMinor > 0}
+            <div class="discount">
+              <dt>{copy.levelDiscount} «{checkout.level.name}»</dt>
+              <dd>−{formatMoney(locale, checkout.level.discountMinor)}</dd>
+            </div>
+          {/if}
           <div>
             <dt>{copy.shipping}</dt>
             <dd>
@@ -551,6 +566,15 @@
             </dd>
           </div>
         </dl>
+        {#if checkout.level.next}
+          <p class="next-level">
+            {copy.nextLevel(
+              checkout.level.next.name,
+              checkout.level.next.discountPercent,
+              formatMoney(locale, checkout.level.next.leftMinor),
+            )}
+          </p>
+        {/if}
         <div aria-live="assertive">
           {#if invalid}
             <p id="checkout-error" class="error" in:fly={{ y: -6, ...reveal }}>
@@ -769,6 +793,19 @@
     margin: 0;
     text-align: right;
     font-weight: 600;
+  }
+  .discount dt,
+  .discount dd {
+    color: #6b4b00;
+    font-weight: 650;
+  }
+  .next-level {
+    margin: 0;
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: 0.75rem;
+    background: var(--color-honey-soft);
+    color: #4b3a00;
+    font-size: var(--text-sm);
   }
   .total dd {
     display: grid;

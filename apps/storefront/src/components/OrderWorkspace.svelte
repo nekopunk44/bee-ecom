@@ -42,6 +42,7 @@
       shippingLater: 'Сообщим при подтверждении',
       total: 'Итого',
       plusDelivery: 'плюс доставка',
+      levelDiscount: 'Скидка уровня',
       history: 'История',
       cancel: 'Отменить заказ',
       cancelQuestion: 'Отменить заказ? Отложенные товары вернутся на склад.',
@@ -79,6 +80,7 @@
       shippingLater: 'Comunicăm la confirmare',
       total: 'Total',
       plusDelivery: 'plus livrarea',
+      levelDiscount: 'Reducerea nivelului',
       history: 'Istoric',
       cancel: 'Anulează comanda',
       cancelQuestion: 'Anulezi comanda? Produsele rezervate revin în depozit.',
@@ -304,6 +306,12 @@
             <dt>{copy.itemsTotal}</dt>
             <dd>{formatMoney(locale, order.itemsTotalMinor)}</dd>
           </div>
+          {#if order.discountMinor > 0}
+            <div class="discount">
+              <dt>{copy.levelDiscount} «{order.discountLabel}»</dt>
+              <dd>−{formatMoney(locale, order.discountMinor)}</dd>
+            </div>
+          {/if}
           <div>
             <dt>{copy.shipping}</dt>
             <dd>
@@ -317,7 +325,10 @@
           <div class="total">
             <dt>{copy.total}</dt>
             <dd>
-              {formatMoney(locale, order.totalMinor ?? order.itemsTotalMinor)}
+              {formatMoney(
+                locale,
+                order.totalMinor ?? order.itemsTotalMinor - order.discountMinor,
+              )}
               {#if order.totalMinor === null}<small>{copy.plusDelivery}</small
                 >{/if}
             </dd>
@@ -351,6 +362,11 @@
 </div>
 
 <style>
+  .discount dt,
+  .discount dd {
+    color: #6b4b00;
+    font-weight: 650;
+  }
   .order {
     padding-top: var(--space-lg);
   }
