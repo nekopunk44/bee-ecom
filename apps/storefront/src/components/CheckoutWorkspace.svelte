@@ -59,6 +59,10 @@
       postLater: 'По тарифу почты, при получении',
       total: 'Итого',
       levelDiscount: 'Скидка уровня',
+      paidWithPoints: 'Оплачено баллами',
+      payWithPoints: (points: number) => `Оплатить баллами ${points} L`,
+      pointsBalance: (points: number) =>
+        `На счёте ${points} баллов, 1 балл = 1 лей`,
       nextLevel: (name: string, percent: number, left: string) =>
         `Ещё ${left} покупок до уровня «${name}» со скидкой ${percent}%.`,
       totalPlusDelivery: 'плюс доставка',
@@ -125,6 +129,10 @@
       postLater: 'Conform tarifului poștal, la primire',
       total: 'Total',
       levelDiscount: 'Reducerea nivelului',
+      paidWithPoints: 'Achitat cu puncte',
+      payWithPoints: (points: number) => `Achitați cu puncte ${points} L`,
+      pointsBalance: (points: number) =>
+        `Aveți ${points} puncte, 1 punct = 1 leu`,
       nextLevel: (name: string, percent: number, left: string) =>
         `Încă ${left} de cumpărături până la nivelul «${name}» cu reducere de ${percent}%.`,
       totalPlusDelivery: 'plus livrarea',
@@ -207,11 +215,33 @@
         : null,
   );
 
+  // Баллы списываются, только если покупатель сам включил оплату ими.
+  let bonusMinor = $derived(
+    checkout?.bonus.use ? checkout.bonus.usable * 100 : 0,
+  );
+  let bonusBusy = $state(false);
+  async function useBonus(use: boolean) {
+    bonusBusy = true;
+    try {
+      const result = await api.PUT('/api/v1/checkout/bonus', {
+        params: { query: { locale } },
+        body: { use },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (result.data) checkout = result.data;
+    } catch {
+      // Переключатель остаётся как был: заказ оформится без баллов.
+    } finally {
+      bonusBusy = false;
+    }
+  }
+
   // Итог плавно досчитывает, когда меняется способ доставки.
   const shownTotal = Tween.of(
     () =>
       (checkout?.itemsTotalMinor ?? 0) -
-      (checkout?.level.discountMinor ?? 0) +
+      (checkout?.level.discountMinor ?? 0) -
+      bonusMinor +
       (deliveryMinor ?? 0),
     {
       duration: () => (prefersReducedMotion.current ? 0 : 420),
@@ -541,6 +571,12 @@
               <dd>−{formatMoney(locale, checkout.level.discountMinor)}</dd>
             </div>
           {/if}
+          {#if bonusMinor > 0}
+            <div class="discount" transition:slide={{ duration: 220 }}>
+              <dt>{copy.paidWithPoints}</dt>
+              <dd>−{formatMoney(locale, bonusMinor)}</dd>
+            </div>
+          {/if}
           <div>
             <dt>{copy.shipping}</dt>
             <dd>
@@ -566,6 +602,23 @@
             </dd>
           </div>
         </dl>
+        {#if checkout.bonus.enabled && checkout.bonus.usable > 0}
+          <div class="points">
+            <span class="points-text" id="points-label">
+              <strong>{copy.payWithPoints(checkout.bonus.usable)}</strong>
+              <small>{copy.pointsBalance(checkout.bonus.balance)}</small>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={checkout.bonus.use}
+              aria-labelledby="points-label"
+              disabled={bonusBusy}
+              onclick={() => checkout && useBonus(!checkout.bonus.use)}
+              ><span></span></button
+            >
+          </div>
+        {/if}
         {#if checkout.level.next}
           <p class="next-level">
             {copy.nextLevel(
@@ -798,6 +851,51 @@
   .discount dd {
     color: #6b4b00;
     font-weight: 650;
+  }
+  .points {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+    border-radius: 1rem;
+    background: var(--color-sand);
+  }
+  .points-text {
+    display: grid;
+    flex: 1;
+  }
+  .points-text small {
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+  [role='switch'] {
+    position: relative;
+    flex: none;
+    width: 3.125rem;
+    height: 1.875rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #d9d2c0;
+    cursor: pointer;
+    transition: background-color 0.25s;
+  }
+  [role='switch'] span {
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.1875rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgb(23 21 15 / 25%);
+    transition: translate 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  [role='switch'][aria-checked='true'] {
+    background: var(--color-ink);
+  }
+  [role='switch'][aria-checked='true'] span {
+    translate: 1.25rem 0;
   }
   .next-level {
     margin: 0;
