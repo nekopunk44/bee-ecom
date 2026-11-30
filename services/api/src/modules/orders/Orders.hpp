@@ -8,6 +8,8 @@ class Service {
 public:
     explicit Service(drogon::orm::DbClientPtr db) : db_(std::move(db)) {}
     Json::Value checkout(const std::string& customer, const std::string& locale) const;
+    Json::Value usePromo(const std::string& customer, const Json::Value& body,
+                         const std::string& locale) const;
     Json::Value useBonus(const std::string& customer, const Json::Value& body,
                          const std::string& locale) const;
     Json::Value place(const std::string& customer, const std::string& idempotencyKey,

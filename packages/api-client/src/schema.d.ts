@@ -428,6 +428,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checkout/promo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Apply a promo code to the next order, or remove it with null */
+        put: operations["useCheckoutPromo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/promos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Promo codes, running first */
+        get: operations["listPromos"];
+        put?: never;
+        /** Add a promo code */
+        post: operations["createPromo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/promos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a code; a finished one starts again with new dates */
+        put: operations["updatePromo"];
+        post?: never;
+        /** Delete a code no order used */
+        delete: operations["deletePromo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/promos/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a running code today */
+        post: operations["stopPromo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -793,6 +865,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PromoDraft: {
+            code: string;
+            /** @enum {string} */
+            kind: "percent" | "amount";
+            /** @description Percent from 1 to 90, or a sum in bani */
+            value: number;
+            minOrderMinor: number;
+            perCustomer: number | null;
+            firstOrderOnly: boolean;
+            /** @description Keeps the level discount too */
+            withLevel: boolean;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string | null;
+        };
+        AdminPromo: components["schemas"]["PromoDraft"] & {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "live" | "soon" | "done";
+            /** @description Orders with this code that are not cancelled */
+            uses: number;
+        };
         CustomerBonus: {
             enabled: boolean;
             /** @description Points available now */
@@ -952,6 +1048,15 @@ export interface components {
             cart: components["schemas"]["CustomerCart"];
             itemsTotalMinor: number;
             level: components["schemas"]["CustomerLevel"];
+            promo: {
+                code: string;
+                discountMinor: number;
+                /**
+                 * @description Why the code takes nothing from this cart
+                 * @enum {string|null}
+                 */
+                failure: "NOT_FOUND" | "NOT_STARTED" | "EXPIRED" | "MIN_ORDER" | "FIRST_ORDER" | "USED_UP" | null;
+            } | null;
             bonus: components["schemas"]["CustomerBonus"];
             courierPriceMinor: number | null;
             warehouses: {
@@ -1000,6 +1105,8 @@ export interface components {
             discountLabel: string | null;
             /** @description Paid with bonus points, 1 point = 1 lei */
             bonusMinor: number;
+            promoCode: string | null;
+            promoMinor: number;
             deliveryPriceMinor: number | null;
             totalMinor: number | null;
             /** @enum {string} */
@@ -2119,6 +2226,156 @@ export interface operations {
                     "application/json": {
                         balance: number;
                     };
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    useCheckoutPromo: {
+        parameters: {
+            query?: {
+                locale?: "ru" | "ro";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The checkout with the code applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checkout"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    listPromos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All codes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPromo"][];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    createPromo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoDraft"];
+            };
+        };
+        responses: {
+            /** @description Created and audited */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPromo"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    updatePromo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoDraft"];
+            };
+        };
+        responses: {
+            /** @description Saved and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPromo"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    deletePromo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                    };
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    stopPromo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPromo"];
                 };
             };
             default: components["responses"]["ApiError"];
