@@ -16,6 +16,12 @@ public:
                             const std::string& correlation) const;
     Json::Value savePeriod(const Json::Value& body, const std::string& actor,
                            const std::string& correlation) const;
+    Json::Value bonus() const;
+    Json::Value saveBonus(const Json::Value& body, const std::string& actor,
+                          const std::string& correlation) const;
+    Json::Value customers(const std::string& query) const;
+    Json::Value adjust(const std::string& customer, const Json::Value& body,
+                       const std::string& actor, const std::string& correlation) const;
 private:
     drogon::orm::DbClientPtr db_;
 };

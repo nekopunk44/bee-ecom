@@ -359,6 +359,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checkout/bonus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Pay part of the next order with bonus points, or not */
+        put: operations["useCheckoutBonus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/bonus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bonus point rules */
+        get: operations["getBonusSettings"];
+        /** Change bonus point rules */
+        put: operations["saveBonusSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customers by email or by the phone from their orders */
+        get: operations["findBonusCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/customers/{id}/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add or take points by hand with a reason the customer sees */
+        post: operations["adjustBonusPoints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -724,6 +793,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CustomerBonus: {
+            enabled: boolean;
+            /** @description Points available now */
+            balance: number;
+            /** @description Points this cart may take */
+            usable: number;
+            /** @description The customer chose to pay with points */
+            use: boolean;
+            earnPercent: number;
+        };
+        AdminBonus: {
+            enabled: boolean;
+            earnPercent: number;
+            payPercent: number;
+            signupPoints: number;
+            /** @description 0 means points never expire */
+            expireMonths: number;
+            excludePaid: boolean;
+        };
+        BonusCustomer: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            name: string | null;
+            phone: string | null;
+            balance: number;
+        };
         CustomerLevel: {
             name: string;
             discountPercent: number;
@@ -856,6 +952,7 @@ export interface components {
             cart: components["schemas"]["CustomerCart"];
             itemsTotalMinor: number;
             level: components["schemas"]["CustomerLevel"];
+            bonus: components["schemas"]["CustomerBonus"];
             courierPriceMinor: number | null;
             warehouses: {
                 /** Format: uuid */
@@ -898,9 +995,11 @@ export interface components {
             postalCode: string | null;
             comment: string | null;
             itemsTotalMinor: number;
-            /** @description Loyalty level discount fixed when the order was placed */
+            /** @description Fixed when the order was placed. In an order it is the level discount; in order lists it also includes the points paid */
             discountMinor: number;
             discountLabel: string | null;
+            /** @description Paid with bonus points, 1 point = 1 lei */
+            bonusMinor: number;
             deliveryPriceMinor: number | null;
             totalMinor: number | null;
             /** @enum {string} */
@@ -928,7 +1027,7 @@ export interface components {
             /** @enum {string} */
             deliveryMethod: "pickup" | "courier" | "post";
             itemsTotalMinor: number;
-            /** @description Loyalty level discount fixed when the order was placed */
+            /** @description Fixed when the order was placed. In an order it is the level discount; in order lists it also includes the points paid */
             discountMinor: number;
             deliveryPriceMinor: number | null;
             totalMinor: number | null;
@@ -949,7 +1048,7 @@ export interface components {
             recipientName: string;
             phone: string;
             itemsTotalMinor: number;
-            /** @description Loyalty level discount fixed when the order was placed */
+            /** @description Fixed when the order was placed. In an order it is the level discount; in order lists it also includes the points paid */
             discountMinor: number;
             deliveryPriceMinor: number | null;
             totalMinor: number | null;
@@ -1889,6 +1988,136 @@ export interface operations {
                 content: {
                     "application/json": {
                         deleted: boolean;
+                    };
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    useCheckoutBonus: {
+        parameters: {
+            query?: {
+                locale?: "ru" | "ro";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    use: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The checkout with the choice applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checkout"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    getBonusSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBonus"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    saveBonusSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminBonus"];
+            };
+        };
+        responses: {
+            /** @description Saved and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBonus"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    findBonusCustomers: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to eight customers with their balance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BonusCustomer"][];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    adjustBonusPoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    points: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new balance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        balance: number;
                     };
                 };
             };
