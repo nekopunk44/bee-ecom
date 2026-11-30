@@ -4,6 +4,7 @@
   import { api, errorText } from '../lib/catalog';
   import Icon from './Icon.svelte';
   import BonusPanel from './BonusPanel.svelte';
+  import PromoPanel from './PromoPanel.svelte';
   /*
    * Лояльность, первая вкладка — уровни покупателей: лестница от новичка вверх,
    * строка раскрывает правку под собой. Справа видно, как уровень покажется
@@ -20,7 +21,7 @@
   let { onExpired, tools }: { onExpired: () => void; tools?: Snippet } =
     $props();
 
-  let tab = $state<'levels' | 'bonus'>('levels');
+  let tab = $state<'levels' | 'bonus' | 'promo'>('levels');
   let data = $state<Loyalty>({ period: 'all', levels: [] });
   let open = $state(''); // id раскрытого уровня или «new»
   let draft = $state<Draft>(blank());
@@ -282,7 +283,7 @@
 <header class="head">
   <h1>Лояльность</h1>
   <div class="tabs" role="tablist" aria-label="Раздел лояльности">
-    {#each [['levels', 'Уровни'], ['bonus', 'Бонусы']] as const as [value, label] (value)}
+    {#each [['levels', 'Уровни'], ['bonus', 'Бонусы'], ['promo', 'Промокоды']] as const as [value, label] (value)}
       <button
         type="button"
         role="tab"
@@ -301,6 +302,8 @@
 
 {#if tab === 'bonus'}
   <BonusPanel {onExpired} />
+{:else if tab === 'promo'}
+  <PromoPanel {onExpired} />
 {:else}
   {#if error}<p role="alert" class="message error">{error}</p>{/if}
   {#if notice}<p role="status" class="message">{notice}</p>{/if}
@@ -448,7 +451,7 @@
   }
   .tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.125rem;
     padding: 0.1875rem;
     border-radius: var(--radius-pill);

@@ -261,7 +261,8 @@
       text: `${line.name}, ${line.variantName}, ${line.quantity} шт`,
     }));
     const sum = lei(
-      o.totalMinor ?? o.itemsTotalMinor - o.discountMinor - o.bonusMinor,
+      o.totalMinor ??
+        o.itemsTotalMinor - o.discountMinor - o.bonusMinor - o.promoMinor,
     );
     switch (o.status) {
       case 'new':
@@ -698,6 +699,12 @@
             <dt>Товары</dt>
             <dd>{lei(order.itemsTotalMinor)}</dd>
           </div>
+          {#if order.promoMinor > 0}
+            <div class="discount">
+              <dt>Промокод {order.promoCode}</dt>
+              <dd>−{lei(order.promoMinor)}</dd>
+            </div>
+          {/if}
           {#if order.bonusMinor > 0}
             <div class="discount">
               <dt>Оплачено баллами</dt>
@@ -727,7 +734,8 @@
                 order.totalMinor ??
                   order.itemsTotalMinor -
                     order.discountMinor -
-                    order.bonusMinor,
+                    order.bonusMinor -
+                    order.promoMinor,
               )}
             </dd>
           </div>
