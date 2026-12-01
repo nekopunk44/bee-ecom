@@ -1,5 +1,5 @@
 ---
-import { money, catalogText, type Product } from '../lib/catalog';
+import { money, catalogText, cardPrice, type Product } from '../lib/catalog';
 import type { Locale } from '../i18n';
 import HexMark from './HexMark.astro';
 interface Props {
@@ -11,11 +11,9 @@ interface Props {
 const { product, locale } = Astro.props;
 const translation = product.translations[locale];
 const image = product.images[0];
-const prices = product.variants
-  .filter((v) => v.active)
-  .map((v) => v.priceMinor);
-const price = Math.min(...prices);
-const several = new Set(prices).size > 1;
+const { price, several, old, percent } = cardPrice(
+  product.variants.filter((v) => v.active),
+);
 ---
 
 <a class="tile" href={`/${locale}/catalog/${product.slug}/`}>
@@ -39,6 +37,8 @@ const several = new Set(prices).size > 1;
     <span class="price">
       {several && <span>{catalogText[locale].from} </span>}
       {money(price, locale)}
+      {old && <s class="old">{money(old, locale)}</s>}
+      {percent > 0 && <span class="off">−{percent}%</span>}
     </span>
   </span>
 </a>
@@ -104,5 +104,23 @@ const several = new Set(prices).size > 1;
     font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: -0.02em;
+  }
+  /* Акция: старая цена зачёркнута рядом с новой, скидка медовой плашкой. */
+  .price .old {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.8em;
+    font-weight: 500;
+    text-decoration-thickness: 1.5px;
+  }
+  .price .off {
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: var(--color-honey);
+    color: var(--color-ink);
+    font-size: 0.75em;
+    font-weight: 800;
+    vertical-align: middle;
   }
 </style>

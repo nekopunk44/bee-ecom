@@ -1,5 +1,11 @@
 ---
-import { money, catalogText, type Product } from '../lib/catalog';
+import {
+  money,
+  catalogText,
+  cardPrice,
+  payMinor,
+  type Product,
+} from '../lib/catalog';
 import { FAVORITES_COOKIE, parseFavorites } from '../lib/favorites';
 import type { Locale } from '../i18n';
 import HexMark from './HexMark.astro';
@@ -18,9 +24,7 @@ const translation = product.translations[locale];
 const href = `/${locale}/catalog/${product.slug}/`;
 const images = product.images;
 const variants = product.variants.filter((v) => v.active);
-const prices = variants.map((v) => v.priceMinor);
-const price = Math.min(...prices);
-const several = new Set(prices).size > 1;
+const { price, several, old, percent } = cardPrice(variants);
 const saved = parseFavorites(
   Astro.cookies.get(FAVORITES_COOKIE)?.value,
 ).includes(product.slug);
@@ -65,6 +69,7 @@ const saved = parseFavorites(
     </div>
     <Heading>{translation.name}</Heading>
   </a>
+  {percent > 0 && <span class="off">−{percent}%</span>}
   <button
     class="favorite"
     type="button"
@@ -92,7 +97,7 @@ const saved = parseFavorites(
       {variants.map((variant) => (
         <button type="button" data-variant-choice={variant.id}>
           <span>{variant.name}</span>
-          <b>{money(variant.priceMinor, locale)}</b>
+          <b>{money(payMinor(variant), locale)}</b>
         </button>
       ))}
     </div>
@@ -101,6 +106,7 @@ const saved = parseFavorites(
     <p class="price">
       {several && <span>{t.from}</span>}
       {money(price, locale)}
+      {old && <s class="old">{money(old, locale)}</s>}
     </p>
     {variants.length > 0 && (
       <button
@@ -559,5 +565,28 @@ const saved = parseFavorites(
       width: 2.5rem;
       height: 2.5rem;
     }
+  }
+  /* Акция: старая цена мелко под новой, скидка медовой плашкой в углу фото. */
+  .price .old {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.6em;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-decoration-thickness: 1.5px;
+  }
+  .off {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 2;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    /* Графит с мёдом читается и на светлом фото, и на медовой заглушке. */
+    background: var(--color-ink);
+    color: var(--color-honey);
+    font-size: var(--text-sm);
+    font-weight: 800;
+    pointer-events: none;
   }
 </style>

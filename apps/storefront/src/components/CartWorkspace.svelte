@@ -246,6 +246,10 @@
                     >{copy.remove}</button
                   >
                   <div class="price">
+                    {#if item.sale?.showOldPrice && item.fullPriceMinor > item.unitPriceMinor}<s
+                        class="old"
+                        >{formatMoney(item.fullPriceMinor * item.quantity)}</s
+                      >{/if}
                     <strong
                       >{formatMoney(
                         item.unitPriceMinor * item.quantity,
@@ -444,5 +448,11 @@
       position: sticky;
       top: var(--space-md);
     }
+  }
+  /* Акция: старая цена зачёркнута над новой. */
+  .price .old {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    text-decoration-thickness: 1.5px;
   }
 </style>
