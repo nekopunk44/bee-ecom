@@ -222,6 +222,11 @@ test('a category opens for editing on the phone', async ({ page }) => {
   await page.getByRole('button', { name: 'Справочники' }).click();
   await expectFitsPhone(page);
   await page.getByText('Ульи', { exact: true }).first().click();
+  // Открытая категория — отдельный экран: назад к списку, меню внизу спрятано.
   await expect(page.getByRole('button', { name: /Сохранить/ })).toBeVisible();
+  await expect(page.getByRole('navigation')).toBeHidden();
   await expectFitsPhone(page);
+  await page.getByRole('button', { name: 'Ульи', exact: true }).click();
+  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Категории' })).toBeVisible();
 });
