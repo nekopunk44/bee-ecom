@@ -185,6 +185,89 @@ Json::Value Service::deletePromo(const std::string& key, const std::string& acto
         "SELECT admin_promo_delete($1::uuid,$2::uuid,$3::uuid)::text AS document", key, actor, correlation));
 }
 
+Json::Value Service::sales() const {
+    const auto rows = db_->execSqlSync("SELECT admin_sales_document()::text AS document");
+    return decode(rows[0]["document"].as<std::string>());
+}
+
+Json::Value Service::saveSale(const std::string& key, const Json::Value& body,
+                              const std::string& actor, const std::string& correlation) const {
+    static const std::regex date("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
+    if (!key.empty() && !uuid(key)) throw Error(404, "NOT_FOUND", "Sale not found");
+    if (!body.isObject()) throw Error(422, "VALIDATION_FAILED", "Invalid sale");
+    // Names are counted in characters, not bytes: up to 80, as the database allows.
+    for (const auto* field : {"nameRu", "nameRo"}) {
+        const auto raw = body[field].isString() ? body[field].asString() : std::string();
+        const auto count = static_cast<size_t>(std::count_if(raw.begin(), raw.end(),
+            [](unsigned char c) { return (c & 0xc0) != 0x80; }));
+        if (count < 1 || count > 80 || raw.find_first_not_of(" \t\r\n") == std::string::npos)
+            throw Error(422, "VALIDATION_FAILED", "A sale has a name in Russian and in Romanian");
+    }
+    if (!body["discountPercent"].isInt() || body["discountPercent"].asInt() < 1 ||
+        body["discountPercent"].asInt() > 90)
+        throw Error(422, "VALIDATION_FAILED", "The discount is 1 to 90 percent");
+    const auto scope = body["scope"].isString() ? body["scope"].asString() : "";
+    if (scope != "category" && scope != "brand" && scope != "products")
+        throw Error(422, "VALIDATION_FAILED", "A sale covers a category, a brand or products");
+    if (!body["targets"].isArray() || body["targets"].empty() || body["targets"].size() > 200)
+        throw Error(422, "VALIDATION_FAILED", "Choose what the sale covers");
+    for (const auto& target : body["targets"]) {
+        if (!target.isString() || !uuid(target.asString()))
+            throw Error(422, "VALIDATION_FAILED", "Invalid sale target");
+    }
+    if (!body["startsOn"].isString() || !std::regex_match(body["startsOn"].asString(), date) ||
+        !(body["endsOn"].isNull() || (body["endsOn"].isString() &&
+          std::regex_match(body["endsOn"].asString(), date))))
+        throw Error(422, "VALIDATION_FAILED", "Dates are YYYY-MM-DD");
+    if (!body["showOldPrice"].isBool()) throw Error(422, "VALIDATION_FAILED", "Invalid old price flag");
+    Json::Value clean(Json::objectValue);
+    for (const auto* field : {"nameRu", "nameRo", "discountPercent", "scope", "targets",
+                              "startsOn", "endsOn", "showOldPrice"})
+        clean[field] = body[field];
+    const auto rows = db_->execSqlSync(
+        "SELECT admin_sale_save(NULLIF($1,'')::uuid,$2::jsonb,$3::uuid,$4::uuid)::text AS document",
+        key, encode(clean), actor, correlation);
+    const auto document = decode(rows[0]["document"].as<std::string>());
+    if (document.isMember("failure")) {
+        const auto failure = document["failure"].asString();
+        if (failure == "CONFLICT")
+            throw Error(409, "SALE_CONFLICT", "The dates are reversed or something the sale covers is gone");
+        if (failure == "NO_TARGETS") throw Error(422, "VALIDATION_FAILED", "Choose what the sale covers");
+    }
+    return result(rows);
+}
+
+Json::Value Service::stopSale(const std::string& key, const std::string& actor,
+                              const std::string& correlation) const {
+    if (!uuid(key)) throw Error(404, "NOT_FOUND", "Sale not found");
+    return result(db_->execSqlSync(
+        "SELECT admin_sale_stop($1::uuid,$2::uuid,$3::uuid)::text AS document", key, actor, correlation));
+}
+
+Json::Value Service::deleteSale(const std::string& key, const std::string& actor,
+                                const std::string& correlation) const {
+    if (!uuid(key)) throw Error(404, "NOT_FOUND", "Sale not found");
+    const auto rows = db_->execSqlSync(
+        "SELECT admin_sale_delete($1::uuid,$2::uuid,$3::uuid)::text AS document", key, actor, correlation);
+    const auto document = decode(rows[0]["document"].as<std::string>());
+    if (document.isMember("failure") && document["failure"].asString() == "IN_USE")
+        throw Error(409, "SALE_IN_USE", "Orders were placed at this sale, so it stays; end it instead");
+    return result(rows);
+}
+
+Json::Value Service::saveSaleRules(const Json::Value& body, const std::string& actor,
+                                   const std::string& correlation) const {
+    if (!body.isObject() || !body["saleWithLevel"].isString() ||
+        (body["saleWithLevel"].asString() != "max" && body["saleWithLevel"].asString() != "both") ||
+        !body["promoOnSale"].isBool() || !body["bonusOnSale"].isBool())
+        throw Error(422, "VALIDATION_FAILED", "Invalid sale rules");
+    Json::Value clean(Json::objectValue);
+    for (const auto* field : {"saleWithLevel", "promoOnSale", "bonusOnSale"}) clean[field] = body[field];
+    return result(db_->execSqlSync(
+        "SELECT admin_sale_rules_save($1::jsonb,$2::uuid,$3::uuid)::text AS document",
+        encode(clean), actor, correlation));
+}
+
 void registerRoutes(std::shared_ptr<Service> service,
                     std::shared_ptr<auth::Service> auth, Executor& executor) {
     drogon::app().registerHandler("/api/v1/admin/loyalty",
@@ -270,6 +353,51 @@ void registerRoutes(std::shared_ptr<Service> service,
                     service->stopPromo(key, actor.id, requestId(req)));
             });
         }, {drogon::Post});
+    drogon::app().registerHandler("/api/v1/admin/loyalty/sales",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {
+            dispatch(executor, req, std::move(cb), [=] {
+                if (req->method() == drogon::Get) {
+                    auth->require(req, "loyalty.manage");
+                    return drogon::HttpResponse::newHttpJsonResponse(service->sales());
+                }
+                auth->requireOrigin(req);
+                const auto actor = auth->require(req, "loyalty.manage");
+                auto response = drogon::HttpResponse::newHttpJsonResponse(
+                    service->saveSale("", jsonBody(req), actor.id, requestId(req)));
+                response->setStatusCode(drogon::k201Created);
+                return response;
+            });
+        }, {drogon::Get, drogon::Post});
+    drogon::app().registerHandler("/api/v1/admin/loyalty/sales/{1}",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb,
+                                   const std::string& key) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireOrigin(req);
+                const auto actor = auth->require(req, "loyalty.manage");
+                return drogon::HttpResponse::newHttpJsonResponse(req->method() == drogon::Delete
+                    ? service->deleteSale(key, actor.id, requestId(req))
+                    : service->saveSale(key, jsonBody(req), actor.id, requestId(req)));
+            });
+        }, {drogon::Put, drogon::Delete});
+    drogon::app().registerHandler("/api/v1/admin/loyalty/sales/{1}/stop",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb,
+                                   const std::string& key) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireOrigin(req);
+                const auto actor = auth->require(req, "loyalty.manage");
+                return drogon::HttpResponse::newHttpJsonResponse(
+                    service->stopSale(key, actor.id, requestId(req)));
+            });
+        }, {drogon::Post});
+    drogon::app().registerHandler("/api/v1/admin/loyalty/sale-rules",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireOrigin(req);
+                const auto actor = auth->require(req, "loyalty.manage");
+                return drogon::HttpResponse::newHttpJsonResponse(
+                    service->saveSaleRules(jsonBody(req), actor.id, requestId(req)));
+            });
+        }, {drogon::Put});
     drogon::app().registerHandler("/api/v1/admin/loyalty/levels",
         [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb) {
             dispatch(executor, req, std::move(cb), [=] {

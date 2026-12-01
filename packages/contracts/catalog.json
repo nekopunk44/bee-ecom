@@ -204,6 +204,9 @@
                   "currency": {
                     "type": "string",
                     "enum": ["MDL"]
+                  },
+                  "sale": {
+                    "$ref": "#/schemas/VariantSale"
                   }
                 }
               }
@@ -436,6 +439,56 @@
               }
             }
           }
+        }
+      }
+    },
+    "VariantSale": {
+      "type": "object",
+      "nullable": true,
+      "description": "The running sale on this variant, or null",
+      "required": [
+        "id",
+        "name",
+        "percent",
+        "priceMinor",
+        "showOldPrice",
+        "endsOn"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "object",
+          "required": ["ru", "ro"],
+          "properties": {
+            "ru": {
+              "type": "string"
+            },
+            "ro": {
+              "type": "string"
+            }
+          }
+        },
+        "percent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90
+        },
+        "priceMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The price after the sale"
+        },
+        "showOldPrice": {
+          "type": "boolean",
+          "description": "Cross out the old price next to the new one"
+        },
+        "endsOn": {
+          "type": "string",
+          "format": "date",
+          "nullable": true
         }
       }
     }
