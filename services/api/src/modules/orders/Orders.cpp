@@ -75,6 +75,16 @@ Json::Value result(const drogon::orm::Result& rows) {
         throw Error(422, code, "The delivery price is set when a courier or post order is confirmed");
     if (code == "INVALID_TRACKING_NUMBER")
         throw Error(422, code, "The tracking number is set when the order ships");
+    if (code == "INVALID_PAYMENT")
+        throw Error(422, code, "Payment is on delivery or online");
+    if (code == "PAYMENT_UNAVAILABLE")
+        throw Error(409, code, "The shop does not take online payment now");
+    if (code == "PAYMENT_PROVIDER")
+        throw Error(409, code, "This payment goes through a real bank, not the test page");
+    if (code == "PAYMENT_NOT_PENDING")
+        throw Error(409, code, "The payment is not waiting for the customer");
+    if (code == "PAYMENT_EXPIRED")
+        throw Error(409, code, "The time to pay has run out; the order is cancelled");
     throw Error(500, "ORDER_FAILED", "Order operation could not be completed");
 }
 }
@@ -94,7 +104,7 @@ Json::Value Service::place(const std::string& customer, const std::string& idemp
     if (!body.isObject())
         throw Error(400, "INVALID_BODY", "A JSON object is required");
     const auto rows = db_->execSqlSync(
-        "SELECT order_place($1::uuid,$2::uuid,$3::jsonb,$4)::text AS document",
+        "SELECT order_place_paid($1::uuid,$2::uuid,$3::jsonb,$4)::text AS document",
         customer, idempotencyKey, encode(body), language);
     return result(rows);
 }
@@ -147,6 +157,28 @@ Json::Value Service::cancel(const std::string& customer, const std::string& orde
         throw Error(404, "NOT_FOUND", "Order not found");
     const auto rows = db_->execSqlSync(
         "SELECT order_cancel($1::uuid,$2::uuid)::text AS document", customer, orderId);
+    return result(rows);
+}
+
+// The stand-in bank page: only a payment that goes through the test provider can be decided here.
+Json::Value Service::payTest(const std::string& customer, const std::string& orderId,
+                             const Json::Value& body) const {
+    if (!uuid(orderId))
+        throw Error(404, "NOT_FOUND", "Order not found");
+    if (!body.isObject() || !body["outcome"].isString() ||
+        (body["outcome"].asString() != "paid" && body["outcome"].asString() != "failed"))
+        throw Error(422, "VALIDATION_FAILED", "«outcome» is paid or failed");
+    const auto rows = db_->execSqlSync(
+        "SELECT customer_payment_test($1::uuid,$2::uuid,$3)::text AS document",
+        customer, orderId, body["outcome"].asString());
+    return result(rows);
+}
+
+Json::Value Service::retryPayment(const std::string& customer, const std::string& orderId) const {
+    if (!uuid(orderId))
+        throw Error(404, "NOT_FOUND", "Order not found");
+    const auto rows = db_->execSqlSync(
+        "SELECT customer_payment_retry($1::uuid,$2::uuid)::text AS document", customer, orderId);
     return result(rows);
 }
 
@@ -276,6 +308,28 @@ void registerRoutes(std::shared_ptr<Service> service,
                     throw Error(404, "NOT_FOUND", "Order not found");
                 return drogon::HttpResponse::newHttpJsonResponse(
                     service->cancel(principal.id, orderId));
+            });
+        }, {drogon::Post});
+
+    drogon::app().registerHandler("/api/v1/orders/{1}/payment/test",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb,
+                                   const std::string& orderId) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireAuthOrigin(req);
+                const auto principal = auth->require(req);
+                return drogon::HttpResponse::newHttpJsonResponse(
+                    service->payTest(principal.id, orderId, jsonBody(req)));
+            });
+        }, {drogon::Post});
+
+    drogon::app().registerHandler("/api/v1/orders/{1}/payment/retry",
+        [service, auth, &executor](const drogon::HttpRequestPtr& req, Reply&& cb,
+                                   const std::string& orderId) {
+            dispatch(executor, req, std::move(cb), [=] {
+                auth->requireAuthOrigin(req);
+                const auto principal = auth->require(req);
+                return drogon::HttpResponse::newHttpJsonResponse(
+                    service->retryPayment(principal.id, orderId));
             });
         }, {drogon::Post});
 

@@ -500,6 +500,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{id}/payment/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay or refuse on the stand-in bank page */
+        post: operations["payOrderTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/payment/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try again after a refused payment, while the order waits */
+        post: operations["retryOrderPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/loyalty/sales": {
         parameters: {
             query?: never;
@@ -1173,6 +1207,11 @@ export interface components {
             address?: string;
             postalCode?: string;
             comment?: string;
+            /**
+             * @default on_delivery
+             * @enum {string}
+             */
+            paymentMethod: "on_delivery" | "online";
         };
         Checkout: {
             cart: components["schemas"]["CustomerCart"];
@@ -1191,6 +1230,8 @@ export interface components {
             } | null;
             bonus: components["schemas"]["CustomerBonus"];
             courierPriceMinor: number | null;
+            /** @description The shop takes online payment */
+            onlinePayment: boolean;
             warehouses: {
                 /** Format: uuid */
                 id: string;
@@ -1244,7 +1285,8 @@ export interface components {
             /** @enum {string} */
             currency: "MDL";
             /** @enum {string} */
-            paymentMethod: "on_delivery";
+            paymentMethod: "on_delivery" | "online";
+            payment: components["schemas"]["Payment"];
             trackingNumber: string | null;
             items: components["schemas"]["OrderItem"][];
             history: {
@@ -1255,7 +1297,39 @@ export interface components {
             }[];
             replayed?: boolean;
         };
+        /** @description The online payment of an order, or null when it is paid on delivery */
+        Payment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description test is a stand-in bank page for checking the flow
+             * @enum {string}
+             */
+            provider: "test";
+            /** @enum {string} */
+            status: "pending" | "paid" | "failed" | "expired" | "refunded";
+            amountMinor: number;
+            /** @enum {string} */
+            currency: "MDL";
+            /** @description The delivery price was known and is inside the amount */
+            coversDelivery: boolean;
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description An order still unpaid by then is cancelled
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            refundedAt: string | null;
+        } | null;
         OrderSummary: {
+            /**
+             * @description Null when the order is paid on delivery
+             * @enum {string|null}
+             */
+            paymentStatus: "pending" | "paid" | "failed" | "expired" | "refunded" | null;
             /** Format: uuid */
             id: string;
             number: string;
@@ -1275,6 +1349,11 @@ export interface components {
             quantity: number;
         };
         AdminOrderSummary: {
+            /**
+             * @description Null when the order is paid on delivery
+             * @enum {string|null}
+             */
+            paymentStatus: "pending" | "paid" | "failed" | "expired" | "refunded" | null;
             /** Format: uuid */
             id: string;
             number: string;
@@ -2525,6 +2604,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPromo"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    payOrderTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    outcome: "paid" | "failed";
+                };
+            };
+        };
+        responses: {
+            /** @description The order with its payment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    retryOrderPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order with its payment waiting again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
                 };
             };
             default: components["responses"]["ApiError"];

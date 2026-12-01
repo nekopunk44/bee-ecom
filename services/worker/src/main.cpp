@@ -38,6 +38,12 @@ int main() {
                     fields["count"] = static_cast<Json::UInt64>(expired);
                     bee::log("bee-worker", "info", "inventory_reservations_expired", fields);
                 }
+                const auto unpaid = inventoryWorker.expirePayments();
+                if (unpaid > 0) {
+                    Json::Value fields;
+                    fields["count"] = static_cast<Json::UInt64>(unpaid);
+                    bee::log("bee-worker", "info", "unpaid_orders_cancelled", fields);
+                }
                 // Timestamp is refreshed only after a successful database poll.
                 std::ofstream("/tmp/bee-worker-heartbeat", std::ios::trunc) << "ok\n";
             } catch (const std::exception&) {

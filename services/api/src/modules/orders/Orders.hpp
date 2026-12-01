@@ -17,6 +17,9 @@ public:
     Json::Value list(const std::string& customer) const;
     Json::Value get(const std::string& customer, const std::string& orderId) const;
     Json::Value cancel(const std::string& customer, const std::string& orderId) const;
+    Json::Value payTest(const std::string& customer, const std::string& orderId,
+                        const Json::Value& body) const;
+    Json::Value retryPayment(const std::string& customer, const std::string& orderId) const;
     Json::Value adminList(const std::string& status, const std::string& query,
                           long long limit, long long offset) const;
     Json::Value adminGet(const std::string& orderId) const;
