@@ -60,6 +60,20 @@
       total: 'Итого',
       levelDiscount: 'Скидка уровня',
       paidWithPoints: 'Оплачено баллами',
+      promo: 'Промокод',
+      promoPlaceholder: 'Промокод',
+      promoApply: 'Применить',
+      promoRemove: 'Убрать',
+      promoApplied: 'Скидка учтена в итоге',
+      promoMissing: 'Такого промокода нет. Проверьте, как он написан.',
+      promoFailures: {
+        NOT_FOUND: 'Этот промокод больше не действует.',
+        NOT_STARTED: 'Промокод ещё не начал действовать.',
+        EXPIRED: 'Срок промокода закончился.',
+        MIN_ORDER: 'Сумма заказа меньше, чем нужно для промокода.',
+        FIRST_ORDER: 'Промокод действует только на первый заказ.',
+        USED_UP: 'Вы уже использовали этот промокод.',
+      },
       payWithPoints: (points: number) => `Оплатить баллами ${points} L`,
       pointsBalance: (points: number) =>
         `На счёте ${points} баллов, 1 балл = 1 лей`,
@@ -130,6 +144,20 @@
       total: 'Total',
       levelDiscount: 'Reducerea nivelului',
       paidWithPoints: 'Achitat cu puncte',
+      promo: 'Cod promoțional',
+      promoPlaceholder: 'Cod promoțional',
+      promoApply: 'Aplicați',
+      promoRemove: 'Eliminați',
+      promoApplied: 'Reducerea este inclusă în total',
+      promoMissing: 'Nu există un astfel de cod. Verificați cum este scris.',
+      promoFailures: {
+        NOT_FOUND: 'Acest cod nu mai este valabil.',
+        NOT_STARTED: 'Codul nu este încă activ.',
+        EXPIRED: 'Termenul codului a expirat.',
+        MIN_ORDER: 'Suma comenzii este mai mică decât cere codul.',
+        FIRST_ORDER: 'Codul este valabil doar la prima comandă.',
+        USED_UP: 'Ați folosit deja acest cod.',
+      },
       payWithPoints: (points: number) => `Achitați cu puncte ${points} L`,
       pointsBalance: (points: number) =>
         `Aveți ${points} puncte, 1 punct = 1 leu`,
@@ -220,6 +248,31 @@
     checkout?.bonus.use ? checkout.bonus.usable * 100 : 0,
   );
   let bonusBusy = $state(false);
+  // Промокод: поле, пока кода нет; потом плашка с кнопкой «Убрать».
+  let promoInput = $state('');
+  let promoError = $state('');
+  let promoBusy = $state(false);
+  async function usePromo(code: string | null) {
+    promoBusy = true;
+    promoError = '';
+    try {
+      const result = await api.PUT('/api/v1/checkout/promo', {
+        params: { query: { locale } },
+        body: { code },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (result.data) {
+        checkout = result.data;
+        promoInput = '';
+      } else if (result.error?.error.code === 'PROMO_NOT_FOUND')
+        promoError = copy.promoMissing;
+      else promoError = copy.failed;
+    } catch {
+      promoError = copy.failed;
+    } finally {
+      promoBusy = false;
+    }
+  }
   async function useBonus(use: boolean) {
     bonusBusy = true;
     try {
@@ -241,6 +294,7 @@
     () =>
       (checkout?.itemsTotalMinor ?? 0) -
       (checkout?.level.discountMinor ?? 0) -
+      (checkout?.promo?.discountMinor ?? 0) -
       bonusMinor +
       (deliveryMinor ?? 0),
     {
@@ -571,6 +625,12 @@
               <dd>−{formatMoney(locale, checkout.level.discountMinor)}</dd>
             </div>
           {/if}
+          {#if checkout.promo && checkout.promo.discountMinor > 0}
+            <div class="discount" transition:slide={{ duration: 220 }}>
+              <dt>{copy.promo} {checkout.promo.code}</dt>
+              <dd>−{formatMoney(locale, checkout.promo.discountMinor)}</dd>
+            </div>
+          {/if}
           {#if bonusMinor > 0}
             <div class="discount" transition:slide={{ duration: 220 }}>
               <dt>{copy.paidWithPoints}</dt>
@@ -602,6 +662,47 @@
             </dd>
           </div>
         </dl>
+        {#if checkout.promo}
+          <div class="promo-applied">
+            <span class="promo-chip">{checkout.promo.code}</span>
+            <span class="promo-note" class:bad={checkout.promo.failure}
+              >{checkout.promo.failure
+                ? copy.promoFailures[checkout.promo.failure]
+                : copy.promoApplied}</span
+            >
+            <button
+              type="button"
+              class="promo-remove"
+              disabled={promoBusy}
+              onclick={() => usePromo(null)}>{copy.promoRemove}</button
+            >
+          </div>
+        {:else}
+          <form
+            class="promo-form"
+            onsubmit={(event) => {
+              event.preventDefault();
+              if (promoInput.trim()) void usePromo(promoInput.trim());
+            }}
+          >
+            <label class="visually-hidden" for="promo-code">{copy.promo}</label>
+            <input
+              id="promo-code"
+              bind:value={promoInput}
+              maxlength="24"
+              autocomplete="off"
+              placeholder={copy.promoPlaceholder}
+              aria-invalid={promoError ? 'true' : undefined}
+              aria-describedby={promoError ? 'promo-error' : undefined}
+            />
+            <button type="submit" disabled={promoBusy || !promoInput.trim()}
+              >{copy.promoApply}</button
+            >
+          </form>
+          {#if promoError}<p id="promo-error" class="promo-error">
+              {promoError}
+            </p>{/if}
+        {/if}
         {#if checkout.bonus.enabled && checkout.bonus.usable > 0}
           <div class="points">
             <span class="points-text" id="points-label">
@@ -851,6 +952,60 @@
   .discount dd {
     color: #6b4b00;
     font-weight: 650;
+  }
+  .promo-form {
+    display: flex;
+    gap: var(--space-xs);
+  }
+  .promo-form input {
+    flex: 1;
+    min-width: 0;
+    text-transform: uppercase;
+  }
+  .promo-form button,
+  .promo-remove {
+    flex: none;
+    padding: 0 var(--space-sm);
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .promo-form button {
+    min-height: 2.75rem;
+  }
+  .promo-applied {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+  }
+  .promo-chip {
+    padding: 0.25rem 0.75rem;
+    border: 2px dashed var(--color-honey);
+    border-radius: 0.625rem;
+    background: #fffaeb;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+  .promo-note {
+    flex: 1;
+    color: #4b3a00;
+    font-size: var(--text-sm);
+  }
+  .promo-note.bad,
+  .promo-error {
+    color: var(--color-danger);
+  }
+  .promo-remove {
+    min-height: 2.25rem;
+    font-size: var(--text-sm);
+  }
+  .promo-error {
+    margin: 0;
+    font-size: var(--text-sm);
   }
   .points {
     display: flex;
