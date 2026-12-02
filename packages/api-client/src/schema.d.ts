@@ -890,7 +890,7 @@ export interface paths {
         put?: never;
         /**
          * Move an order to its next status
-         * @description `from` must be the status the operator saw; a changed order returns 409 ORDER_STATUS_CHANGED. Repeating a step that already happened returns the order unchanged.
+         * @description `from` must be the status the operator saw; a changed order returns 409 ORDER_STATUS_CHANGED. Repeating a step that already happened returns the order unchanged. An online order is confirmed only after it is paid (409 PAYMENT_NOT_PAID); it can still be cancelled.
          */
         post: operations["changeOrderStatus"];
         delete?: never;

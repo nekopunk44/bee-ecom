@@ -85,6 +85,8 @@ Json::Value result(const drogon::orm::Result& rows) {
         throw Error(409, code, "The payment is not waiting for the customer");
     if (code == "PAYMENT_EXPIRED")
         throw Error(409, code, "The time to pay has run out; the order is cancelled");
+    if (code == "PAYMENT_NOT_PAID")
+        throw Error(409, code, "An online order is confirmed after it is paid");
     throw Error(500, "ORDER_FAILED", "Order operation could not be completed");
 }
 }
@@ -212,7 +214,7 @@ Json::Value Service::transition(const std::string& actor, const std::string& ord
     if (!change.isObject() || !change["from"].isString() || !change["to"].isString())
         throw Error(422, "VALIDATION_FAILED", "The current and the next status are required");
     const auto rows = db_->execSqlSync(
-        "SELECT order_transition($1::uuid,$2::uuid,$3::uuid,$4::jsonb)::text AS document",
+        "SELECT order_transition_paid($1::uuid,$2::uuid,$3::uuid,$4::jsonb)::text AS document",
         actor, orderId, requestId, encode(change));
     return result(rows);
 }
