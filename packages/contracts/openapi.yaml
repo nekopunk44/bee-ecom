@@ -720,7 +720,7 @@ paths:
               schema: { $ref: '#/components/schemas/AdminPromo' }
         default:
           $ref: '#/components/responses/ApiError'
-  /api/v1/orders/{id}/payment/test:
+  /api/v1/orders/{orderId}/payment/test:
     post:
       operationId: payOrderTest
       summary: Pay or refuse on the stand-in bank page
@@ -729,7 +729,7 @@ paths:
         - CustomerSession: []
       parameters:
         - in: path
-          name: id
+          name: orderId
           required: true
           schema: { type: string, format: uuid }
       requestBody:
@@ -750,7 +750,7 @@ paths:
               schema: { $ref: '#/components/schemas/Order' }
         default:
           $ref: '#/components/responses/ApiError'
-  /api/v1/orders/{id}/payment/retry:
+  /api/v1/orders/{orderId}/payment/retry:
     post:
       operationId: retryOrderPayment
       summary: Try again after a refused payment, while the order waits
@@ -759,7 +759,7 @@ paths:
         - CustomerSession: []
       parameters:
         - in: path
-          name: id
+          name: orderId
           required: true
           schema: { type: string, format: uuid }
       responses:

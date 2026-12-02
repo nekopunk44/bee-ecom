@@ -500,7 +500,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orders/{id}/payment/test": {
+    "/api/v1/orders/{orderId}/payment/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -517,7 +517,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orders/{id}/payment/retry": {
+    "/api/v1/orders/{orderId}/payment/retry": {
         parameters: {
             query?: never;
             header?: never;
@@ -2614,7 +2614,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                orderId: string;
             };
             cookie?: never;
         };
@@ -2644,7 +2644,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                orderId: string;
             };
             cookie?: never;
         };
