@@ -98,7 +98,13 @@ test('an online order waits for the payment and is paid on the test page', async
       JSON.stringify({ ...courier, paymentMethod: 'online' }),
     ])
   ).r;
-  assert.equal(replay.payment.id, order.payment.id, 'a replay keeps the payment');
+  assert.equal(
+    replay.payment.id,
+    order.payment.id,
+    'a replay keeps the payment',
+  );
+  assert.equal(order.replayed, false);
+  assert.equal(replay.replayed, true, 'the API answers a replay with 200');
 
   const paid = await pay(id, order.id, 'paid');
   assert.equal(paid.payment.status, 'paid');
@@ -167,4 +173,36 @@ test('a paid order that is cancelled is refunded; online payment can be turned o
   ).r;
   assert.equal(doc.onlinePayment, false);
   await db.query('UPDATE shop_settings SET online_payment = true');
+});
+
+test('staff confirm an online order only after it is paid, and may cancel it before', async () => {
+  const id = await customer('pay-staff@example.test');
+  const move = async (order, from, to) =>
+    (
+      await one('SELECT order_transition_paid($1,$2,$3,$4::jsonb) AS r', [
+        id,
+        order,
+        randomUUID(),
+        JSON.stringify({ from, to }),
+      ])
+    ).r;
+
+  const waiting = await place(id, 'online');
+  assert.deepEqual(await move(waiting.id, 'new', 'confirmed'), {
+    failure: 'PAYMENT_NOT_PAID',
+  });
+  await pay(id, waiting.id, 'failed');
+  assert.deepEqual(await move(waiting.id, 'new', 'confirmed'), {
+    failure: 'PAYMENT_NOT_PAID',
+  });
+  const cancelled = await move(waiting.id, 'new', 'cancelled');
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(cancelled.payment.status, 'expired');
+
+  const paid = await place(id, 'online');
+  await pay(id, paid.id, 'paid');
+  assert.equal((await move(paid.id, 'new', 'confirmed')).status, 'confirmed');
+
+  const cash = await place(id, 'on_delivery');
+  assert.equal((await move(cash.id, 'new', 'confirmed')).status, 'confirmed');
 });

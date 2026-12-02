@@ -79,7 +79,23 @@ BEGIN
                now() + make_interval(mins => s.payment_minutes)
         FROM orders o WHERE o.id = key;
     END IF;
-    RETURN order_document(key);
+    -- The API answers a replay with 200 instead of 201, so the flag must survive.
+    RETURN order_document(key)
+        || jsonb_build_object('replayed', COALESCE((doc->>'replayed')::boolean, false));
+END
+$$;
+
+-- Staff do not confirm an online order before it is paid: the goods would be packed for
+-- a customer who may never pay. Cancelling it stays possible.
+CREATE FUNCTION order_transition_paid(actor uuid, order_key uuid, correlation uuid, change jsonb)
+RETURNS jsonb LANGUAGE plpgsql AS $$
+BEGIN
+    IF change->>'to' = 'confirmed' AND EXISTS (
+        SELECT 1 FROM payments WHERE order_id = order_key AND status <> 'paid'
+    ) THEN
+        RETURN jsonb_build_object('failure', 'PAYMENT_NOT_PAID');
+    END IF;
+    RETURN order_transition(actor, order_key, correlation, change);
 END
 $$;
 
