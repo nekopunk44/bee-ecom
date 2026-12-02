@@ -393,3 +393,106 @@ test('queue tabs ask for status groups', async ({ page }) => {
     page.getByRole('button', { name: 'Закрытые', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('an online order is confirmed only after it is paid; a paid one shows the payment', async ({
+  page,
+}) => {
+  await routeSession(page, ['orders.read', 'orders.manage']);
+  const payment = (status: string) => ({
+    id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    provider: 'test',
+    status,
+    amountMinor: 25000,
+    currency: 'MDL',
+    coversDelivery: false,
+    attempts: 1,
+    expiresAt: '2026-11-18T10:30:00.000Z',
+    paidAt: status === 'paid' ? '2026-11-18T10:05:00.000Z' : null,
+    refundedAt: status === 'refunded' ? '2026-11-18T11:00:00.000Z' : null,
+  });
+  let paymentStatus = 'pending';
+  let orderStatus = 'new';
+  const current = () =>
+    makeOrder(orderStatus, {
+      paymentMethod: 'online',
+      payment: payment(paymentStatus),
+    });
+
+  await page.route('**/api/v1/admin/orders*', async (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.pathname.includes('/status') ||
+      url.pathname.match(/\/orders\/[^/]+$/)
+    ) {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      json: {
+        items: [{ ...summary, status: orderStatus, paymentStatus }],
+        total: 1,
+        counts: makeCounts(1),
+      },
+    });
+  });
+  await page.route(`**/api/v1/admin/orders/${ORDER_ID}`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({ json: current() });
+  });
+  const changes: unknown[] = [];
+  await page.route(
+    `**/api/v1/admin/orders/${ORDER_ID}/status`,
+    async (route) => {
+      const body = route.request().postDataJSON() as { to: string };
+      changes.push(body);
+      orderStatus = body.to;
+      if (body.to === 'cancelled') paymentStatus = 'refunded';
+      await route.fulfill({ json: current() });
+    },
+  );
+
+  await page.goto('http://127.0.0.1:4173');
+  const row = page.getByRole('button', {
+    name: `Заказ ${ORDER_NUMBER}, Иван Иванов`,
+  });
+  await expect(row).toContainText('ждёт оплаты');
+  await expect(page.getByText('ждёт онлайн-оплаты')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Дождитесь оплаты' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Покупатель платит онлайн 250,00 L/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Подтвердить' }),
+  ).toBeDisabled();
+  await expect(page.getByText('Подтвердить можно после оплаты')).toBeVisible();
+
+  // The customer pays: the order is reloaded and can be confirmed.
+  paymentStatus = 'paid';
+  await row.click();
+  await expect(
+    page.getByRole('heading', { name: 'Подтвердите заказ' }),
+  ).toBeVisible();
+  await expect(page.getByText('Оплачено онлайн 250,00 L')).toBeVisible();
+  await page.getByRole('button', { name: 'Подтвердить' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Заказ собран', exact: true }),
+  ).toBeVisible();
+  await expect(row).toContainText('оплачен онлайн');
+
+  // Cancelling a paid order says the money goes back, and the order shows the refund.
+  await page.getByRole('button', { name: 'Отменить заказ' }).click();
+  await expect(page.getByText(/а деньги покупателю/)).toBeVisible();
+  await page.getByRole('button', { name: 'Да, отменить' }).click();
+  await expect(
+    page.getByText('Оплата 250,00 L возвращена покупателю'),
+  ).toBeVisible();
+  expect(changes).toEqual([
+    { from: 'new', to: 'confirmed' },
+    { from: 'confirmed', to: 'cancelled' },
+  ]);
+});
