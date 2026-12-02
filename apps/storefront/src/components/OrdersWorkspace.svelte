@@ -23,6 +23,8 @@
       order: 'Заказ',
       pieces: { one: 'штука', few: 'штуки', many: 'штук' },
       plusDelivery: '+ доставка',
+      unpaid: 'Ждёт оплаты',
+      paid: 'Оплачен онлайн',
     },
     ro: {
       loading: 'Se încarcă comenzile…',
@@ -36,6 +38,8 @@
       order: 'Comanda',
       pieces: { one: 'bucată', few: 'bucăți', many: 'de bucăți' },
       plusDelivery: '+ livrarea',
+      unpaid: 'Neachitat',
+      paid: 'Achitat online',
     },
   }[locale];
   let orders = $state<Summary[] | null>(null);
@@ -113,11 +117,15 @@
               <span class={`status ${order.status}`}
                 >{statusLabels[locale][order.status]}</span
               >
+              {#if order.status === 'new' && (order.paymentStatus === 'pending' || order.paymentStatus === 'failed')}<span
+                  class="unpaid">{copy.unpaid}</span
+                >{/if}
             </span>
             <span class="meta">
-              {formatDate(locale, order.createdAt)} · {deliveryLabels[locale][
-                order.deliveryMethod
-              ]} · {pieces(order.quantity)}
+              <span>{formatDate(locale, order.createdAt)}</span>
+              <span>{deliveryLabels[locale][order.deliveryMethod]}</span>
+              <span>{pieces(order.quantity)}</span>
+              {#if order.paymentStatus === 'paid'}<span>{copy.paid}</span>{/if}
             </span>
             <span class="sum">
               {formatMoney(
@@ -202,7 +210,11 @@
     background: var(--color-sand);
     color: var(--color-muted);
   }
+  /* Дата, способ получения и количество — отдельными словами, без разделителей. */
   .meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-md);
     color: var(--color-muted);
     font-size: var(--text-sm);
   }
@@ -212,5 +224,13 @@
   .sum small {
     color: var(--color-muted);
     font-weight: 400;
+  }
+  /* Заказ ждёт действия покупателя: рамка, а не заливка, как у статуса. */
+  .unpaid {
+    padding: calc(0.1rem - 1.5px) calc(0.6rem - 1.5px);
+    border: 1.5px solid var(--color-ink);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-sm);
+    font-weight: 700;
   }
 </style>

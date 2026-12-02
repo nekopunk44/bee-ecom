@@ -36,6 +36,14 @@
       comment: 'Комментарий',
       tracking: 'Трек-номер',
       payment: 'Оплата при получении',
+      paymentStatus: {
+        pending: 'Онлайн-оплата: ждём оплату.',
+        paid: 'Оплачено онлайн.',
+        failed: 'Онлайн-оплата не прошла.',
+        expired: 'Время на оплату вышло.',
+        refunded: 'Оплата возвращена.',
+      },
+      payNow: 'Оплатить',
       itemsTotal: 'Товары',
       shipping: 'Доставка',
       free: 'Бесплатно',
@@ -48,6 +56,7 @@
       history: 'История',
       cancel: 'Отменить заказ',
       cancelQuestion: 'Отменить заказ? Отложенные товары вернутся на склад.',
+      refundNote: 'Оплаченные деньги вернутся на карту.',
       confirmCancel: 'Да, отменить',
       keep: 'Не отменять',
       cancelFailed: 'Не удалось отменить заказ. Попробуйте ещё раз.',
@@ -76,6 +85,14 @@
       comment: 'Comentariu',
       tracking: 'Număr de urmărire',
       payment: 'Plata la primire',
+      paymentStatus: {
+        pending: 'Plata online: așteptăm plata.',
+        paid: 'Achitat online.',
+        failed: 'Plata online nu a reușit.',
+        expired: 'Timpul de plată a expirat.',
+        refunded: 'Plata a fost returnată.',
+      },
+      payNow: 'Achită',
       itemsTotal: 'Produse',
       shipping: 'Livrare',
       free: 'Gratuit',
@@ -88,6 +105,7 @@
       history: 'Istoric',
       cancel: 'Anulează comanda',
       cancelQuestion: 'Anulezi comanda? Produsele rezervate revin în depozit.',
+      refundNote: 'Banii achitați revin pe card.',
       confirmCancel: 'Da, anulează',
       keep: 'Nu anula',
       cancelFailed: 'Comanda nu a putut fi anulată. Încearcă din nou.',
@@ -228,7 +246,7 @@
                   >
                   <small
                     >{item.variantName}, {copy.sku}
-                    {item.sku} · {formatMoney(locale, item.unitPriceMinor)} × {item.quantity}</small
+                    {item.sku}, {formatMoney(locale, item.unitPriceMinor)} × {item.quantity}</small
                   >
                 </span>
                 <strong
@@ -354,11 +372,23 @@
             </dd>
           </div>
         </dl>
-        <p class="note">{copy.payment}</p>
+        {#if order.payment}
+          <p class="note">{copy.paymentStatus[order.payment.status]}</p>
+          {#if order.status === 'new' && (order.payment.status === 'pending' || order.payment.status === 'failed')}
+            <a class="button" href={`/${locale}/orders/${order.id}/pay/`}
+              >{copy.payNow}</a
+            >
+          {/if}
+        {:else}
+          <p class="note">{copy.payment}</p>
+        {/if}
         {#if order.status === 'new'}
           {#if confirming}
             <div class="confirm" role="group" aria-label={copy.cancel}>
-              <p>{copy.cancelQuestion}</p>
+              <p>
+                {copy.cancelQuestion}
+                {#if order.payment?.status === 'paid'}{copy.refundNote}{/if}
+              </p>
               <button class="button" onclick={cancel} disabled={busy}
                 >{copy.confirmCancel}</button
               >
