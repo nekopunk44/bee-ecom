@@ -1419,6 +1419,8 @@ export interface components {
                 /** @enum {string} */
                 currency: "MDL";
                 sale?: components["schemas"]["VariantSale"];
+                /** @description Codes in the order of the hive systems */
+                hiveSystems: string[];
             })[];
             images: components["schemas"]["Image"][];
             stock?: components["schemas"]["ProductStock"];
@@ -1445,6 +1447,7 @@ export interface components {
                 name: string;
                 unit: string;
             }[];
+            hiveSystems: components["schemas"]["HiveSystem"][];
         };
         ProductPage: {
             items: components["schemas"]["Product"][];
@@ -1515,6 +1518,8 @@ export interface components {
             attributes: {
                 [key: string]: string;
             };
+            /** @description Hive systems this variant is made for (ADR 0014). Empty or missing: it fits any hive */
+            hiveSystems?: string[];
         };
         /** @description The running sale on this variant, or null */
         VariantSale: {
@@ -1553,6 +1558,15 @@ export interface components {
             id: string;
             slug: string;
             name: string;
+        };
+        HiveSystem: {
+            code: string;
+            name: string;
+            frameWidthMm: number;
+            /** @description The brood frame */
+            frameHeightMm: number;
+            /** @description The honey super frame; null when the hive has no supers */
+            superFrameHeightMm: number | null;
         };
         ReferenceDraft: {
             slug?: string;
@@ -1598,6 +1612,8 @@ export interface operations {
                 q?: string;
                 category?: string;
                 brand?: string;
+                /** @description Only products that fit this hive system; products made for no particular system fit any hive */
+                hive?: string;
                 sort?: "newest" | "price_asc" | "price_desc" | "name";
                 page?: number;
                 limit?: number;
