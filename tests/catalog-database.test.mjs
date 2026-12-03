@@ -90,7 +90,7 @@ test('all migrations execute; catalog write preserves translations and integer m
   );
 });
 test('actual repository query searches, filters, sorts and paginates public records', async () => {
-  const query = (q, cat = '', min = 0, max = 100000000, page = 1) =>
+  const query = (q, cat = '', min = 0, max = 100000000, page = 1, hive = '') =>
     db.query(sql[0], [
       'ru',
       false,
@@ -104,6 +104,7 @@ test('actual repository query searches, filters, sorts and paginates public reco
       (page - 1) * 12,
       page,
       '',
+      hive,
     ]);
   assert.equal(
     JSON.parse((await query('Дадан', category)).rows[0].document).total,
@@ -220,6 +221,7 @@ test('archived products disappear from the public query but remain in admin', as
     0,
     1,
     '',
+    '',
   ];
   assert.equal(
     JSON.parse((await db.query(sql[0], parameters)).rows[0].document).total,
@@ -281,6 +283,7 @@ test('the admin list shows stock in total and per warehouse', async () => {
         0,
         1,
         '',
+        '',
       ])
     ).rows[0].document,
   );
@@ -296,4 +299,113 @@ test('the admin list shows stock in total and per warehouse', async () => {
       },
     ],
   });
+});
+test('hive systems: a variant keeps its systems and the public list keeps what fits the hive', async () => {
+  const make = (slug, variants) => ({
+    ...draft(),
+    slug,
+    variants: variants.map(([sku, hiveSystems, active = true], i) => ({
+      sku,
+      name: `Исполнение ${i + 1}`,
+      priceMinor: 1000 + i,
+      active,
+      attributes: {},
+      ...(hiveSystems ? { hiveSystems } : {}),
+    })),
+  });
+  const fits = async (hive) =>
+    JSON.parse(
+      (
+        await db.query(sql[0], [
+          'ru',
+          false,
+          '',
+          '',
+          '',
+          0,
+          100000000,
+          'newest',
+          12,
+          0,
+          1,
+          '',
+          hive,
+        ])
+      ).rows[0].document,
+    )
+      .items.map((item) => item.slug)
+      .sort();
+  const wax = await save(
+    make('voshchina', [
+      ['WAX-D', ['horizontal', 'dadant']],
+      ['WAX-R', ['langstroth']],
+    ]),
+  );
+  // Системы идут в порядке справочника, а не в порядке черновика.
+  assert.deepEqual(
+    wax.variants.map((variant) => variant.hiveSystems),
+    [['dadant', 'horizontal'], ['langstroth']],
+  );
+  await save(make('ramka-ruta', [['FRAME-R', ['langstroth']]]));
+  await save(make('dymar', [['SMOKER', null]]));
+  assert.deepEqual(await fits(''), ['dymar', 'ramka-ruta', 'voshchina']);
+  // Дымарь ни к какой системе не привязан, поэтому подходит к любому улью.
+  assert.deepEqual(await fits('dadant'), ['dymar', 'voshchina']);
+  assert.deepEqual(await fits('langstroth'), [
+    'dymar',
+    'ramka-ruta',
+    'voshchina',
+  ]);
+  assert.deepEqual(await fits('horizontal'), ['dymar', 'voshchina']);
+  // Неактивное исполнение не делает товар подходящим.
+  const withoutRuta = make('voshchina', [
+    ['WAX-D', ['horizontal', 'dadant']],
+    ['WAX-R', ['langstroth'], false],
+  ]);
+  withoutRuta.variants.forEach((variant, i) => {
+    variant.id = wax.variants[i].id;
+  });
+  await save(withoutRuta, wax.id, wax.revision);
+  assert.deepEqual(await fits('langstroth'), ['dymar', 'ramka-ruta']);
+  // Неизвестная система отклоняется целиком, а без списка исполнение подходит к любому улью.
+  assert.equal(
+    (await save(make('ramka-x', [['FRAME-X', ['warre']]]))).failure,
+    'INVALID_REFERENCE',
+  );
+  const cleared = make('voshchina', [['WAX-D'], ['WAX-R', null, false]]);
+  cleared.variants.forEach((variant, i) => {
+    variant.id = wax.variants[i].id;
+  });
+  const universal = await save(cleared, wax.id, wax.revision + 1);
+  assert.deepEqual(
+    universal.variants.map((variant) => variant.hiveSystems),
+    [[], []],
+  );
+  assert.deepEqual(await fits('dadant'), ['dymar', 'voshchina']);
+  const metadata = JSON.parse(
+    (await db.query(sql[1], ['ro'])).rows[0].document,
+  );
+  assert.deepEqual(metadata.hiveSystems, [
+    {
+      code: 'dadant',
+      name: 'Dadant',
+      frameWidthMm: 435,
+      frameHeightMm: 300,
+      superFrameHeightMm: 145,
+    },
+    {
+      code: 'langstroth',
+      name: 'Langstroth',
+      frameWidthMm: 435,
+      frameHeightMm: 230,
+      superFrameHeightMm: 145,
+    },
+    {
+      code: 'horizontal',
+      name: 'Stup orizontal',
+      frameWidthMm: 435,
+      frameHeightMm: 300,
+      superFrameHeightMm: null,
+    },
+  ]);
 });
