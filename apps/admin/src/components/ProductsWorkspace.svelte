@@ -26,6 +26,7 @@
     categories: [],
     brands: [],
     attributes: [],
+    hiveSystems: [],
   });
   let page = $state(1);
   let total = $state(0);
@@ -103,7 +104,8 @@
       }
       products = list.data.items;
       total = list.data.total;
-      metadata = refs.data;
+      // Сервер старше ADR 0014 систем ульев не присылает: редактор тогда их просто не показывает.
+      metadata = { ...refs.data, hiveSystems: refs.data.hiveSystems ?? [] };
     } catch {
       error = errorText();
     } finally {

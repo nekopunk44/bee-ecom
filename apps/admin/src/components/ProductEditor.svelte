@@ -5,6 +5,7 @@
     draftOf,
     emptyDraft,
     errorText,
+    type Draft,
     type Product,
     type Metadata,
   } from '../lib/catalog';
@@ -98,6 +99,15 @@
     draft.categoryIds = draft.categoryIds.includes(id)
       ? draft.categoryIds.filter((c) => c !== id)
       : [...draft.categoryIds, id];
+  }
+  // Системы идут в порядке справочника; пустой список значит «к любому улью».
+  function toggleHive(variant: Draft['variants'][number], code: string) {
+    const chosen = new Set(variant.hiveSystems ?? []);
+    if (chosen.has(code)) chosen.delete(code);
+    else chosen.add(code);
+    variant.hiveSystems = metadata.hiveSystems
+      .map((system) => system.code)
+      .filter((system) => chosen.has(system));
   }
   function back() {
     if (dirty) leaving = true;
@@ -443,9 +453,34 @@
                       >{/if}
                   </td>
                 </tr>
-                {#if Object.keys(variant.attributes).length || metadata.attributes.length}
+                {#if Object.keys(variant.attributes).length || metadata.attributes.length || metadata.hiveSystems.length}
                   <tr class="attrs">
                     <td colspan="5">
+                      {#if metadata.hiveSystems.length}
+                        <div
+                          class="hives"
+                          role="group"
+                          aria-label={`Подходит к ульям: ${variant.name || 'вариант'}`}
+                        >
+                          <span class="hives-label">Ульи</span>
+                          {#each metadata.hiveSystems as system}
+                            <button
+                              type="button"
+                              aria-pressed={variant.hiveSystems?.includes(
+                                system.code,
+                              ) ?? false}
+                              title={`Рамка ${system.frameWidthMm}×${system.frameHeightMm}`}
+                              onclick={() => toggleHive(variant, system.code)}
+                              >{system.name}</button
+                            >
+                          {/each}
+                          {#if !variant.hiveSystems?.length}
+                            <span class="hives-note"
+                              >подходит к любому улью</span
+                            >
+                          {/if}
+                        </div>
+                      {/if}
                       {#each Object.keys(variant.attributes) as code}
                         <label class="attr"
                           >{metadata.attributes.find((a) => a.code === code)
@@ -1139,6 +1174,41 @@
   .attrs td,
   .attrs {
     border: 0;
+  }
+  /* Ульи варианта: несколько можно выбрать сразу, ничего не выбрано — к любому. */
+  .hives {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.5rem;
+  }
+  .hives-label {
+    margin-right: 0.25rem;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .hives button {
+    min-height: 1.875rem;
+    padding: 0 0.75rem;
+    border: 1px solid #dcd5c3;
+    border-radius: var(--radius-pill);
+    background: var(--color-paper);
+    font-size: 0.8125rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .hives button[aria-pressed='true'] {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: #ffffff;
+  }
+  .hives-note {
+    color: var(--color-muted);
+    font-size: 0.8125rem;
   }
   .attr {
     display: inline-flex;
