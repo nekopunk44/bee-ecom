@@ -3,6 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import StoreHeader from '../../../components/StoreHeader.astro';
 import StoreFooter from '../../../components/StoreFooter.astro';
 import HexMark from '../../../components/HexMark.astro';
+import HiveIcon from '../../../components/HiveIcon.astro';
 import AddToCart from '../../../components/AddToCart.svelte';
 import { isLocale } from '../../../i18n';
 import { demoPhotos } from '../../../lib/photo-credits';
@@ -47,6 +48,28 @@ const credits = product ? (demoPhotos[product.slug] ?? []) : [];
 const variants = product?.variants.filter((v) => v.active) ?? [];
 const single = variants.length === 1;
 const { price: lowest, old: lowestOld, percent } = cardPrice(variants);
+// Совместимость по исполнениям: система подходит, если подходит хоть одно из них.
+// Если ни одно не привязано к системе, товар подходит к любому улью (ADR 0014).
+const fitted = variants.some((v) => (v.hiveSystems ?? []).length > 0);
+const quote = (text: string) => (locale === 'ro' ? `„${text}”` : `«${text}»`);
+const hives = (metadata?.hiveSystems ?? []).map((system) => {
+  const matching = variants.filter((v) =>
+    (v.hiveSystems ?? []).includes(system.code),
+  );
+  const { frameWidthMm: width, frameHeightMm, superFrameHeightMm } = system;
+  return {
+    system,
+    frames: [
+      `${t.frame} ${width}×${frameHeightMm}`,
+      superFrameHeightMm && `${t.superFrame} ${width}×${superFrameHeightMm}`,
+    ].filter((part): part is string => Boolean(part)),
+    fits: matching.length > 0,
+    only:
+      matching.length > 0 && matching.length < variants.length
+        ? matching.map((v) => quote(v.name)).join(', ')
+        : '',
+  };
+});
 const attribute = (code: string) =>
   metadata?.attributes.find((a) => a.code === code);
 const label =
@@ -204,6 +227,47 @@ const structured = product
             </h2>
             <p class="description">{translation.description}</p>
           </section>
+          {hives.length > 0 && (
+            <section aria-labelledby="hives-heading">
+              <h2 id="hives-heading" class="display">
+                {t.compatibility}
+              </h2>
+              {fitted ? (
+                <ul class="hives">
+                  {hives.map(({ system, frames, fits, only }) => (
+                    <li data-fits={fits ? '' : undefined}>
+                      <span class="hive-icon">
+                        <HiveIcon
+                          frameWidthMm={system.frameWidthMm}
+                          frameHeightMm={system.frameHeightMm}
+                          superFrameHeightMm={system.superFrameHeightMm}
+                        />
+                      </span>
+                      <span class="hive-name">
+                        <strong>{system.name}</strong>
+                        <span class="frames">
+                          {frames.map((part, index) => (
+                            <>
+                              {index > 0 && ' '}
+                              <span>
+                                {index < frames.length - 1 ? `${part},` : part}
+                              </span>
+                            </>
+                          ))}
+                        </span>
+                      </span>
+                      <span class="hive-state">
+                        {fits ? t.fits : t.notFits}
+                        {only && <span>{`${t.onlyIn} ${only}`}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p class="description">{t.fitsAny}</p>
+              )}
+            </section>
+          )}
           {variants.some((v) => Object.keys(v.attributes).length > 0) && (
             <section aria-labelledby="specs-heading">
               <h2 id="specs-heading" class="display">
@@ -412,6 +476,59 @@ const structured = product
     margin: var(--space-md) 0 0;
     font-size: var(--text-lead);
     white-space: pre-line;
+  }
+  /* Системы ульев строками: подходящая с медовой ячейкой, остальные приглушены. */
+  .hives {
+    margin: var(--space-md) 0 0;
+    padding: 0;
+    border-top: 2px solid var(--color-ink);
+    list-style: none;
+  }
+  .hives li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-md);
+    padding-block: var(--space-sm);
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-muted);
+  }
+  .hives li[data-fits] {
+    color: var(--color-ink);
+  }
+  .hive-icon {
+    display: grid;
+    width: 2.2rem;
+    height: 2.5rem;
+  }
+  .hive-icon :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+  .hives li:not([data-fits]) .hive-icon {
+    opacity: 0.4;
+    filter: grayscale(1);
+  }
+  .hive-name,
+  .hive-state {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .hive-name span,
+  .hive-state span {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+  /* Размер рамки не разрывается между строками. */
+  .frames span {
+    white-space: nowrap;
+  }
+  .hive-state {
+    font-weight: 700;
+    text-align: right;
+  }
+  .hives li:not([data-fits]) .hive-state {
+    font-weight: 500;
   }
   dl {
     margin: var(--space-md) 0 0;

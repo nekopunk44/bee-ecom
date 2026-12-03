@@ -182,7 +182,7 @@ const catalog = `/${locale}/catalog/`;
                   <li data-reveal>
                     <a
                       class:list={['system', { model: system.model }]}
-                      href={`${catalog}?q=${encodeURIComponent(system.query)}`}
+                      href={`${catalog}?hive=${system.hive}`}
                     >
                       <span class="system-name">{system.name}</span>
                       {system.lines.map((line) => (
