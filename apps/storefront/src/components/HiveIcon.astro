@@ -1,0 +1,31 @@
+---
+interface Props {
+  /** Рамка системы: её пропорции рисуются внутри шестигранника. */
+  frameWidthMm: number;
+  frameHeightMm: number;
+  /** Без магазинов улей растёт вбок: рисуется длинный лежак с рамками. */
+  superFrameHeightMm: number | null;
+}
+const { frameWidthMm, frameHeightMm, superFrameHeightMm } = Astro.props;
+// Рамка шириной 14 единиц, высота по настоящему соотношению сторон.
+const height = Math.round((14 * frameHeightMm * 10) / frameWidthMm) / 10;
+const top = 17 - height / 2;
+---
+
+<svg width="44" height="50" viewBox="0 0 30 34" aria-hidden="true">
+  <polygon
+    points="15,1 29,9 29,25 15,33 1,25 1,9"
+    fill="#fff2c7"
+    stroke="#17150f"
+    stroke-width="1.5"
+  ></polygon>
+  <g fill="none" stroke="#17150f" stroke-width="1.5" stroke-linejoin="round">
+    {superFrameHeightMm === null ? (
+      <path d="M6 13h18v9H6z M10.5 13v9 M15 13v9 M19.5 13v9" />
+    ) : (
+      <path
+        d={`M6.5 ${top}h17 M8 ${top}v${height}h14v-${height} M8 ${top + height / 2}h14`}
+      />
+    )}
+  </g>
+</svg>
