@@ -149,7 +149,11 @@ test('the home page tells the hive story in 3D while scrolling', async ({
   // Рядом с разобранным ульем три системы ульев, каждая ведёт в каталог.
   const systems = page.locator('.system');
   await expect(systems).toHaveCount(3);
-  await expect(systems.first()).toHaveAttribute('href', /catalog\/\?q=/);
+  // Карточка системы открывает каталог с фильтром по ней (ADR 0014).
+  await expect(systems.first()).toHaveAttribute(
+    'href',
+    /catalog\/\?hive=dadant$/,
+  );
   // В конце истории поиск по-прежнему работает поверх сот.
   await page.getByLabel('Что ищете').scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: 'Найти' })).toBeVisible();

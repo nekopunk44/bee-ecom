@@ -26,9 +26,16 @@ createServer((request, response) => {
   }
   if (url.pathname === '/api/v1/products') {
     const query = (url.searchParams.get('q') ?? '').toLowerCase();
+    // Как product_fits_hive: товар без систем подходит к любому улью.
+    const system = url.searchParams.get('hive');
+    const fits = (item) => {
+      const systems = item.variants.flatMap((v) => v.hiveSystems ?? []);
+      return !system || !systems.length || systems.includes(system);
+    };
     const found = [product, hive].filter(
       (item) =>
-        !query || item.translations.ru.name.toLowerCase().includes(query),
+        (!query || item.translations.ru.name.toLowerCase().includes(query)) &&
+        fits(item),
     );
     response.end(
       JSON.stringify({

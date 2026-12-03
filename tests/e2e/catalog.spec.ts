@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { product, metadata } from '../fixtures/catalog.mjs';
+import { hive, product, metadata } from '../fixtures/catalog.mjs';
 
 test('catalog search and translated product render without JavaScript', async ({
   browser,
@@ -63,6 +63,8 @@ test('admin creates a translated product and keeps entered fields on revision co
       const draft = request.postDataJSON();
       expect(draft.translations.ro.name).toBe('Stup nou');
       expect(draft.variants[0].priceMinor).toBe(12345);
+      // Системы уходят в порядке справочника, а не в порядке нажатий.
+      expect(draft.variants[0].hiveSystems).toEqual(['dadant', 'horizontal']);
       creates++;
       await route.fulfill({ status: 201, json: { ...product, ...draft } });
     } else
@@ -90,6 +92,15 @@ test('admin creates a translated product and keeps entered fields on revision co
   await page.getByLabel('Название (ru)', { exact: true }).fill('Новый улей');
   await page.getByLabel('Артикул', { exact: true }).fill('NEW-001');
   await page.getByLabel('Цена, MDL').fill('123.45');
+  const hives = page.getByRole('group', { name: 'Подходит к ульям: Основной' });
+  await expect(hives).toContainText('подходит к любому улью');
+  await hives.getByRole('button', { name: 'Лежак' }).click();
+  await hives.getByRole('button', { name: 'Дадан' }).click();
+  await expect(hives.getByRole('button', { name: 'Дадан' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(hives).not.toContainText('подходит к любому улью');
   // Румынское название не заполнено: редактор сам переключает язык и подсказывает.
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('на румынском');
@@ -104,6 +115,11 @@ test('admin creates a translated product and keeps entered fields on revision co
       name: `Открыть товар ${product.translations.ru.name}`,
     })
     .click();
+  await expect(
+    page
+      .getByRole('group', { name: 'Подходит к ульям: 10 рамок' })
+      .getByRole('button', { name: 'Дадан' }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await page
     .getByLabel('Название (ru)', { exact: true })
     .fill('Моя несохранённая правка');
@@ -242,4 +258,41 @@ test('catalog filters apply at once and show as removable chips', async ({
   await ready();
   await page.getByText('Ульи', { exact: true }).click();
   await expect(page).toHaveURL(/\/ru\/catalog\/$/);
+});
+test('the hive filter keeps what fits, and a product tells which hives it fits', async ({
+  page,
+}) => {
+  await page.goto('http://127.0.0.1:4321/ru/catalog/');
+  await expect(page.locator('form[data-filters][data-ready]')).toHaveCount(1);
+  await page.locator('label.option', { hasText: 'Лежак' }).click();
+  await expect(page).toHaveURL(/\/ru\/catalog\/\?hive=horizontal$/);
+  await expect(
+    page
+      .getByRole('list', { name: 'Выбранные фильтры' })
+      .getByRole('link', { name: 'Убрать фильтр: Лежак' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: hive.translations.ru.name, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: product.translations.ru.name, exact: true }),
+  ).toHaveCount(0);
+  // Карточки систем на главной ведут в тот же фильтр.
+  await page.goto('http://127.0.0.1:4321/ru/');
+  await expect(page.locator('a.system[href$="?hive=dadant"]')).toHaveCount(1);
+  await page.goto('http://127.0.0.1:4321/ru/catalog/?hive=dadant');
+  await page
+    .getByRole('link', { name: product.translations.ru.name, exact: true })
+    .click();
+  const hives = page.getByRole('region', { name: 'Подходит к ульям' });
+  await expect(hives.locator('li[data-fits]')).toHaveCount(1);
+  await expect(hives.locator('li[data-fits]')).toContainText(
+    'Дадан' + 'рамка 435×300, магазин 435×145' + 'подходит',
+  );
+  await expect(hives.locator('li', { hasText: 'Рута' })).toContainText(
+    'не подходит',
+  );
+  await expect(hives.locator('li', { hasText: 'Лежак' })).toContainText(
+    'рамка 435×300не подходит',
+  );
 });
