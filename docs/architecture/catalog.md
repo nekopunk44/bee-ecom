@@ -8,6 +8,8 @@ RU/RO translations, stable slugs, variants, attributes, responsive images and
 Product/Offer structured data. Neither catalog nor product pages need browser JS.
 Indexing is opt-in (`ENABLE_INDEXING=true`); the dynamic sitemap splits products
 into small page files. Drafts and archived products are excluded from public APIs.
+The apiary configurator (ADR 0015) chooses from active products by their place in
+an apiary, the hive system, the pack size of a variant and the stock.
 
 Admin can sign in, list products, create and edit both translations, set variants,
 prices/attributes, upload images and archive products. Archival requires UI

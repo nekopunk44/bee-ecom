@@ -71,8 +71,16 @@ catalog filters by system and keeps products made for no particular system, the
 product page explains which systems fit and why, and the admin editor sets the
 systems per variant. See [ADR 0014](../adr/0014-hive-compatibility.md).
 
-What does not exist yet: a real acquiring bank behind the payment,
-delivery-service adapters and the budget-aware apiary configurator.
+The apiary configurator is added by migration `0018_apiary_kit.sql`: for a
+budget, a hive system and a number of colonies it fills the places of a
+beginner's apiary with the cheapest products in stock that fit, required places
+first, and explains every line and every place left out. The storefront page
+`/{locale}/configurator/` adds the whole kit to the cart; the admin editor sets
+the place of a product and the pack size of its variants. See
+[ADR 0015](../adr/0015-apiary-configurator.md).
+
+What does not exist yet: a real acquiring bank behind the payment and
+delivery-service adapters.
 
 The local Windows environment has Node.js and can run frontend and PGlite SQL
 checks. Docker, CMake and a C++ compiler are not installed, and the user
