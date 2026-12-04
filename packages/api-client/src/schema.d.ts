@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apiary-kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choose the equipment for an apiary within a budget
+         * @description Fills the places of a beginner apiary from the catalog (ADR 0015): the cheapest product in stock that fits the hive system for each place, required places first, the others while the budget lasts.
+         */
+        get: operations["getApiaryKit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/products/{variantId}": {
         parameters: {
             query?: never;
@@ -1421,9 +1441,12 @@ export interface components {
                 sale?: components["schemas"]["VariantSale"];
                 /** @description Codes in the order of the hive systems */
                 hiveSystems: string[];
+                packSize: number;
             })[];
             images: components["schemas"]["Image"][];
             stock?: components["schemas"]["ProductStock"];
+            /** @description The place in the apiary configurator */
+            apiarySlot: string | null;
         };
         ProductDraft: {
             slug: string;
@@ -1438,6 +1461,8 @@ export interface components {
             };
             variants: components["schemas"]["VariantInput"][];
             mediaIds: string[];
+            /** @description The place this product fills in the apiary configurator (ADR 0015); null keeps it out. Missing: kept when updating */
+            apiarySlot?: string | null;
         };
         Metadata: {
             categories: components["schemas"]["Reference"][];
@@ -1448,6 +1473,8 @@ export interface components {
                 unit: string;
             }[];
             hiveSystems: components["schemas"]["HiveSystem"][];
+            /** @description In the order the configurator fills them */
+            apiarySlots: components["schemas"]["ApiarySlot"][];
         };
         ProductPage: {
             items: components["schemas"]["Product"][];
@@ -1520,6 +1547,8 @@ export interface components {
             };
             /** @description Hive systems this variant is made for (ADR 0014). Empty or missing: it fits any hive */
             hiveSystems?: string[];
+            /** @description Units in one variant, such as ten frames in a box (ADR 0015). Missing: kept when updating, 1 when creating */
+            packSize?: number;
         };
         /** @description The running sale on this variant, or null */
         VariantSale: {
@@ -1567,6 +1596,71 @@ export interface components {
             frameHeightMm: number;
             /** @description The honey super frame; null when the hive has no supers */
             superFrameHeightMm: number | null;
+            /** @description Frames in a full hive; the configurator buys frames for it */
+            framesPerHive: number;
+        };
+        ApiarySlot: {
+            code: string;
+            name: string;
+            /** @description Why a beginner needs it */
+            note: string;
+            /** @description Bought first; without it the apiary does not work */
+            required: boolean;
+        };
+        ApiaryKitLine: {
+            slot: string;
+            /** Format: uuid */
+            productId: string;
+            slug: string;
+            productName: string;
+            /** @description A 320 px picture of the product */
+            image: string | null;
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            variantName: string;
+            /** @description Units the apiary needs, such as 24 frames */
+            units: number;
+            packSize: number;
+            /** @description Variants to buy: units divided by the pack size, rounded up */
+            quantity: number;
+            /** @description One variant after a running sale */
+            priceMinor: number;
+            totalMinor: number;
+        };
+        ApiaryKitSkip: {
+            slot: string;
+            /**
+             * @description owned: the customer has it; budget: it did not fit; unavailable: no product fits the system in stock; no_supers: the system has no honey supers; needs: the place it depends on is not in the kit
+             * @enum {string}
+             */
+            reason: "owned" | "budget" | "unavailable" | "no_supers" | "needs";
+            /** @description With budget: what the place would cost */
+            costMinor?: number;
+            /** @description With needs: the missing place */
+            needs?: string;
+        };
+        ApiaryKit: {
+            hiveSystem: {
+                code: string;
+                name: string;
+                framesPerHive: number;
+            };
+            colonies: number;
+            budgetMinor: number;
+            totalMinor: number;
+            /** @description The required places alone */
+            requiredMinor: number;
+            /** @description The required places fit the budget */
+            fits: boolean;
+            /** @description Every required place has a product or is owned */
+            complete: boolean;
+            shortfallMinor: number;
+            /** @description When the required places do not fit: the most colonies they fit for, 0 if none */
+            maxColonies: number | null;
+            /** @description Required places first, then the others in their order */
+            lines: components["schemas"]["ApiaryKitLine"][];
+            skipped: components["schemas"]["ApiaryKitSkip"][];
         };
         ReferenceDraft: {
             slug?: string;
@@ -1679,6 +1773,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Metadata"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    getApiaryKit: {
+        parameters: {
+            query: {
+                /** @description In bani */
+                budget: number;
+                hive: string;
+                colonies?: number;
+                /** @description Comma-separated places the customer already has */
+                owned?: string;
+                locale?: "ru" | "ro";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiaryKit"];
                 };
             };
             default: components["responses"]["ApiError"];

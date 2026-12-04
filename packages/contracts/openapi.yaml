@@ -33,6 +33,8 @@ paths:
     $ref: './catalog.json#/endpoints/product'
   /api/v1/catalog/metadata:
     $ref: './catalog.json#/endpoints/metadata'
+  /api/v1/apiary-kit:
+    $ref: './catalog.json#/endpoints/apiaryKit'
   /api/v1/inventory/products/{variantId}:
     get:
       operationId: getVariantAvailability
