@@ -61,9 +61,12 @@ const text = (name, description) => ({
 
 // stock: units per warehouse code for each variant, in the order of `variants`.
 // hiveSystems: the hive systems a variant is made for (ADR 0014); none means any hive.
+// apiarySlot: the place a product fills in the apiary configurator (ADR 0015);
+// packSize: units in a variant sold as a pack.
 export const products = [
   {
     slug: 'uley-dadan-12-ramok',
+    apiarySlot: 'hive',
     brand: 'apilemn',
     category: 'ulei',
     ru: text(
@@ -93,6 +96,7 @@ export const products = [
   },
   {
     slug: 'korpus-ruta',
+    apiarySlot: 'hive',
     brand: 'apilemn',
     category: 'ulei',
     ru: text(
@@ -115,6 +119,7 @@ export const products = [
   },
   {
     slug: 'uley-lezhak-20-ramok',
+    apiarySlot: 'hive',
     brand: 'apilemn',
     category: 'ulei',
     ru: text(
@@ -137,6 +142,7 @@ export const products = [
   },
   {
     slug: 'ramka-dadan-435x300',
+    apiarySlot: 'frame',
     brand: 'apilemn',
     category: 'rame-vosk',
     ru: text(
@@ -150,6 +156,7 @@ export const products = [
     variants: [
       {
         sku: 'FRAME-DAD-10',
+        packSize: 10,
         hiveSystems: ['dadant', 'horizontal'],
         name: '10 штук',
         priceMinor: 23000,
@@ -159,6 +166,7 @@ export const products = [
   },
   {
     slug: 'voshchina-1-kg',
+    apiarySlot: 'foundation',
     brand: 'nectar-plus',
     category: 'rame-vosk',
     ru: text(
@@ -188,6 +196,7 @@ export const products = [
   },
   {
     slug: 'medogonka-4-ramki',
+    apiarySlot: 'extractor',
     brand: 'inox-prisaca',
     category: 'medogonki',
     ru: text(
@@ -215,6 +224,7 @@ export const products = [
   },
   {
     slug: 'otstoynik-dlya-myoda-50-l',
+    apiarySlot: 'honey_tank',
     brand: 'inox-prisaca',
     category: 'medogonki',
     ru: text(
@@ -236,6 +246,7 @@ export const products = [
   },
   {
     slug: 'dymar-nerzhaveyushchiy',
+    apiarySlot: 'smoker',
     brand: 'inox-prisaca',
     category: 'dymari-instrumenty',
     ru: text(
@@ -263,6 +274,7 @@ export const products = [
   },
   {
     slug: 'stameska-pchelovoda',
+    apiarySlot: 'hive_tool',
     brand: 'inox-prisaca',
     category: 'dymari-instrumenty',
     ru: text(
@@ -284,6 +296,7 @@ export const products = [
   },
   {
     slug: 'nozh-dlya-raspechatyvaniya-elektricheskiy',
+    apiarySlot: 'uncapping',
     brand: 'inox-prisaca',
     category: 'dymari-instrumenty',
     ru: text(
@@ -305,6 +318,7 @@ export const products = [
   },
   {
     slug: 'kurtka-pchelovoda-s-setkoy',
+    apiarySlot: 'protection',
     brand: 'albina-pro',
     category: 'odezhda-setki',
     ru: text(
@@ -338,6 +352,7 @@ export const products = [
   },
   {
     slug: 'perchatki-pchelovoda-kozhanye',
+    apiarySlot: 'gloves',
     brand: 'albina-pro',
     category: 'odezhda-setki',
     ru: text(
@@ -365,6 +380,7 @@ export const products = [
   },
   {
     slug: 'kormushka-potolochnaya-2-l',
+    apiarySlot: 'feeder',
     brand: 'nectar-plus',
     category: 'uhod-podkormka',
     ru: text(
@@ -386,6 +402,7 @@ export const products = [
   },
   {
     slug: 'kandi-dlya-podkormki-1-kg',
+    apiarySlot: 'feed',
     brand: 'nectar-plus',
     category: 'uhod-podkormka',
     ru: text(
@@ -407,6 +424,7 @@ export const products = [
   },
   {
     slug: 'ramka-ruta-435x230',
+    apiarySlot: 'frame',
     brand: 'apilemn',
     category: 'rame-vosk',
     ru: text(
@@ -427,6 +445,7 @@ export const products = [
       },
       {
         sku: 'FRAME-RUTA-230-10',
+        packSize: 10,
         hiveSystems: ['langstroth'],
         name: '10 шт.',
         priceMinor: 19500,
@@ -436,6 +455,7 @@ export const products = [
   },
   {
     slug: 'ramka-magazinnaya-435x145',
+    apiarySlot: 'super_frame',
     brand: 'apilemn',
     category: 'rame-vosk',
     ru: text(
@@ -458,6 +478,7 @@ export const products = [
   },
   {
     slug: 'magazin-dadan-12-ramok',
+    apiarySlot: 'super',
     brand: 'apilemn',
     category: 'ulei',
     ru: text(
@@ -480,6 +501,7 @@ export const products = [
   },
   {
     slug: 'medogonka-2-ramki-ruchnaya',
+    apiarySlot: 'extractor',
     brand: 'inox-prisaca',
     category: 'medogonki',
     ru: text(
@@ -501,6 +523,7 @@ export const products = [
   },
   {
     slug: 'setka-pchelovoda',
+    apiarySlot: 'protection',
     brand: 'albina-pro',
     category: 'odezhda-setki',
     ru: text(
@@ -522,6 +545,7 @@ export const products = [
   },
   {
     slug: 'dymar-malyy',
+    apiarySlot: 'smoker',
     brand: 'inox-prisaca',
     category: 'dymari-instrumenty',
     ru: text(
@@ -543,6 +567,7 @@ export const products = [
   },
   {
     slug: 'kormushka-ramochnaya-3-l',
+    apiarySlot: 'feeder',
     brand: 'nectar-plus',
     category: 'uhod-podkormka',
     ru: text(
@@ -565,6 +590,7 @@ export const products = [
   },
   {
     slug: 'roevnya',
+    apiarySlot: 'swarm_box',
     brand: 'apilemn',
     category: 'dymari-instrumenty',
     ru: text(
