@@ -20,6 +20,7 @@ export const metadata = {
       frameWidthMm: 435,
       frameHeightMm: 300,
       superFrameHeightMm: 145,
+      framesPerHive: 12,
     },
     {
       code: 'langstroth',
@@ -27,6 +28,7 @@ export const metadata = {
       frameWidthMm: 435,
       frameHeightMm: 230,
       superFrameHeightMm: 145,
+      framesPerHive: 10,
     },
     {
       code: 'horizontal',
@@ -34,6 +36,40 @@ export const metadata = {
       frameWidthMm: 435,
       frameHeightMm: 300,
       superFrameHeightMm: null,
+      framesPerHive: 20,
+    },
+  ],
+  // Часть мест подбора пасеки: настоящий список длиннее, но правила те же.
+  apiarySlots: [
+    {
+      code: 'hive',
+      name: 'Улей',
+      note: 'Один улей или корпус на каждую семью.',
+      required: true,
+    },
+    {
+      code: 'frame',
+      name: 'Рамки гнезда',
+      note: 'Полный комплект рамок на каждый улей.',
+      required: true,
+    },
+    {
+      code: 'smoker',
+      name: 'Дымарь',
+      note: 'Дым успокаивает пчёл при осмотре.',
+      required: true,
+    },
+    {
+      code: 'gloves',
+      name: 'Перчатки',
+      note: 'Новичку спокойнее работать в перчатках.',
+      required: false,
+    },
+    {
+      code: 'super',
+      name: 'Магазин',
+      note: 'Надставка для мёда на каждый улей.',
+      required: false,
     },
   ],
 };
@@ -43,6 +79,7 @@ export const product = {
   status: 'active',
   revision: 1,
   brandId: null,
+  apiarySlot: 'hive',
   categoryIds: [category],
   translations: {
     ru: {
@@ -68,6 +105,7 @@ export const product = {
       active: true,
       attributes: { frames: '10' },
       hiveSystems: ['dadant'],
+      packSize: 1,
     },
   ],
   images: [
@@ -120,3 +158,128 @@ export const facets = {
     ],
   },
 };
+
+// Подбор пасеки как у настоящего API (ADR 0015), на трёх обязательных местах и
+// перчатках: улей из каталога, коробки рамок по 10 и дымарь. Магазина нет в наличии.
+const kitParts = [
+  {
+    slot: 'hive',
+    basis: 'colony',
+    productId: product.id,
+    slug: product.slug,
+    productName: product.translations.ru.name,
+    image: null,
+    variantId: product.variants[0].id,
+    sku: product.variants[0].sku,
+    variantName: product.variants[0].name,
+    packSize: 1,
+    priceMinor: 125050,
+  },
+  {
+    slot: 'frame',
+    basis: 'frame',
+    productId: '88888888-8888-4888-8888-888888888881',
+    slug: 'ramka-dadan',
+    productName: 'Рамка Дадан 435×300',
+    image: null,
+    variantId: '99999999-9999-4999-8999-999999999991',
+    sku: 'FRAME-DAD-10',
+    variantName: '10 штук',
+    packSize: 10,
+    priceMinor: 23000,
+  },
+  {
+    slot: 'smoker',
+    basis: 'apiary',
+    productId: '88888888-8888-4888-8888-888888888882',
+    slug: 'dymar',
+    productName: 'Дымарь из нержавеющей стали',
+    image: null,
+    variantId: '99999999-9999-4999-8999-999999999992',
+    sku: 'SMOKER-S',
+    variantName: 'Малый',
+    packSize: 1,
+    priceMinor: 29000,
+  },
+  {
+    slot: 'gloves',
+    basis: 'apiary',
+    productId: '88888888-8888-4888-8888-888888888883',
+    slug: 'perchatki',
+    productName: 'Перчатки пчеловода',
+    image: null,
+    variantId: '99999999-9999-4999-8999-999999999993',
+    sku: 'GLOVES-M',
+    variantName: 'M',
+    packSize: 1,
+    priceMinor: 18000,
+  },
+];
+const required = new Set(['hive', 'frame', 'smoker']);
+const lineFor = (part, colonies) => {
+  const units =
+    part.basis === 'frame'
+      ? colonies * 12
+      : part.basis === 'colony'
+        ? colonies
+        : 1;
+  const quantity = Math.ceil(units / part.packSize);
+  return { ...part, units, quantity, totalMinor: quantity * part.priceMinor };
+};
+const requiredCost = (colonies, owned) =>
+  kitParts
+    .filter((part) => required.has(part.slot) && !owned.includes(part.slot))
+    .reduce((sum, part) => sum + lineFor(part, colonies).totalMinor, 0);
+export function apiaryKit(params) {
+  const budget = Number(params.get('budget'));
+  const colonies = Number(params.get('colonies') ?? 1);
+  const owned = (params.get('owned') ?? '').split(',').filter(Boolean);
+  const lines = [];
+  const skipped = [];
+  let total = 0;
+  for (const part of kitParts) {
+    if (owned.includes(part.slot)) {
+      skipped.push({ slot: part.slot, reason: 'owned' });
+      continue;
+    }
+    const line = lineFor(part, colonies);
+    if (!required.has(part.slot) && total + line.totalMinor > budget) {
+      skipped.push({
+        slot: part.slot,
+        reason: 'budget',
+        costMinor: line.totalMinor,
+      });
+      continue;
+    }
+    lines.push(line);
+    total += line.totalMinor;
+  }
+  skipped.push({ slot: 'super', reason: 'unavailable' });
+  const needed = requiredCost(colonies, owned);
+  let maxColonies = null;
+  if (needed > budget) {
+    maxColonies = 0;
+    for (let fewer = colonies - 1; fewer >= 1; fewer--)
+      if (requiredCost(fewer, owned) <= budget) {
+        maxColonies = fewer;
+        break;
+      }
+  }
+  return {
+    hiveSystem: {
+      code: 'dadant',
+      name: params.get('locale') === 'ro' ? 'Dadant' : 'Дадан',
+      framesPerHive: 12,
+    },
+    colonies,
+    budgetMinor: budget,
+    totalMinor: total,
+    requiredMinor: needed,
+    fits: needed <= budget,
+    complete: true,
+    shortfallMinor: Math.max(needed - budget, 0),
+    maxColonies,
+    lines,
+    skipped,
+  };
+}

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { facets, hive, metadata, product } from './catalog.mjs';
+import { apiaryKit, facets, hive, metadata, product } from './catalog.mjs';
 createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1:4399');
   response.setHeader('Content-Type', 'application/json');
@@ -9,6 +9,10 @@ createServer((request, response) => {
   }
   if (url.pathname === '/api/v1/catalog/metadata') {
     response.end(JSON.stringify(metadata));
+    return;
+  }
+  if (url.pathname === '/api/v1/apiary-kit') {
+    response.end(JSON.stringify(apiaryKit(url.searchParams)));
     return;
   }
   if (url.searchParams.get('q') === 'unavailable') {
