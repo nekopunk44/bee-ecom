@@ -11,9 +11,16 @@ struct Filter {
     int page=1, limit=12;
     long long minPrice=0, maxPrice=100000000;
 };
+// The apiary configurator (ADR 0015): budget in bani, owned places as codes.
+struct KitRequest {
+    std::string locale="ru", hive, owned;
+    long long budget=0;
+    int colonies=1;
+};
 bool uuid(const std::string& value);
 void validateDraft(const Json::Value& draft);
 Filter parseFilter(const drogon::HttpRequestPtr& request);
+KitRequest parseKit(const std::string& budget, const std::string& hive, const std::string& colonies, const std::string& owned, const std::string& locale);
 class Repository {
 public:
     explicit Repository(drogon::orm::DbClientPtr db) : db_(std::move(db)) {}
@@ -25,6 +32,7 @@ public:
     Json::Value references() const;
     Json::Value updateReference(const std::string& kind, const std::string& key, const Json::Value& body, const std::string& actor, const std::string& correlation) const;
     Json::Value deleteReference(const std::string& kind, const std::string& key, const std::string& actor, const std::string& correlation) const;
+    Json::Value apiaryKit(const KitRequest& request) const;
 private:
     drogon::orm::DbClientPtr db_;
 };
@@ -39,6 +47,7 @@ public:
     Json::Value references() const { return repository_->references(); }
     Json::Value updateReference(const std::string& kind, const std::string& key, const Json::Value& body, const std::string& actor, const std::string& correlation) const;
     Json::Value deleteReference(const std::string& kind, const std::string& key, const std::string& actor, const std::string& correlation) const;
+    Json::Value apiaryKit(const KitRequest& request) const;
 private:
     std::shared_ptr<Repository> repository_;
 };

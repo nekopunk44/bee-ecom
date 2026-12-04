@@ -72,7 +72,10 @@ Json::Value Repository::metadata(const std::string& locale) const {
         'brands',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'slug',slug,'name',name) ORDER BY name) FROM brands),'[]'),
         'attributes',COALESCE((SELECT jsonb_agg(jsonb_build_object('code',code,'name',CASE WHEN $1='ro' THEN name_ro ELSE name_ru END,'unit',unit) ORDER BY code) FROM product_attributes),'[]'),
         'hiveSystems',COALESCE((SELECT jsonb_agg(jsonb_build_object('code',code,'name',CASE WHEN $1='ro' THEN name_ro ELSE name_ru END,
-          'frameWidthMm',frame_width_mm,'frameHeightMm',frame_height_mm,'superFrameHeightMm',super_frame_height_mm) ORDER BY position) FROM hive_systems),'[]')
+          'frameWidthMm',frame_width_mm,'frameHeightMm',frame_height_mm,'superFrameHeightMm',super_frame_height_mm,
+          'framesPerHive',frames_per_hive) ORDER BY position) FROM hive_systems),'[]'),
+        'apiarySlots',COALESCE((SELECT jsonb_agg(jsonb_build_object('code',code,'name',CASE WHEN $1='ro' THEN name_ro ELSE name_ru END,
+          'note',CASE WHEN $1='ro' THEN note_ro ELSE note_ru END,'required',required) ORDER BY position) FROM apiary_slots),'[]')
       )::text AS document
     )SQL",locale);
     return decode(rows[0]["document"].as<std::string>());
@@ -120,5 +123,12 @@ Json::Value Repository::updateReference(const std::string& kind,const std::strin
 }
 Json::Value Repository::deleteReference(const std::string& kind,const std::string& key,const std::string& actor,const std::string& correlation) const {
     return referenceResult(db_->execSqlSync("SELECT admin_reference_delete($1,$2,$3::uuid,$4::uuid)::text AS document",kind,key,actor,correlation));
+}
+Json::Value Repository::apiaryKit(const KitRequest& k) const {
+    // Owned places travel as one comma-separated text; the service has checked every code.
+    const auto rows=db_->execSqlSync(R"SQL(
+      SELECT apiary_kit($1::bigint,$2,$3::integer,string_to_array(NULLIF($4,''),','),$5)::text AS document
+    )SQL",k.budget,k.hive,k.colonies,k.owned,k.locale);
+    return decode(rows[0]["document"].as<std::string>());
 }
 }
