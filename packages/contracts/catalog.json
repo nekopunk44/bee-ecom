@@ -613,6 +613,7 @@
       "type": "object",
       "required": [
         "slot",
+        "basis",
         "productId",
         "slug",
         "productName",
@@ -629,6 +630,11 @@
       "properties": {
         "slot": {
           "type": "string"
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["colony", "frame", "apiary"],
+          "description": "How units are counted: per colony, one per frame of every hive, or for the whole apiary"
         },
         "productId": {
           "type": "string",

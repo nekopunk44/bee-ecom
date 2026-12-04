@@ -1609,6 +1609,11 @@ export interface components {
         };
         ApiaryKitLine: {
             slot: string;
+            /**
+             * @description How units are counted: per colony, one per frame of every hive, or for the whole apiary
+             * @enum {string}
+             */
+            basis: "colony" | "frame" | "apiary";
             /** Format: uuid */
             productId: string;
             slug: string;

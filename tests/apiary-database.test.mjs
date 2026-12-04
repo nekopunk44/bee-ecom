@@ -219,6 +219,9 @@ test('a generous budget buys every place that has a product, cheapest first', as
     ['FRAME-10', 24, 10, 3],
   );
   assert.equal(line.frame.totalMinor, 58500);
+  assert.equal(line.frame.basis, 'frame');
+  assert.equal(line.hive.basis, 'colony');
+  assert.equal(line.smoker.basis, 'apiary');
   assert.equal(line.smoker.sku, 'SMOKER-B');
   assert.equal(line.super_frame.units, 24);
   assert.equal(line.hive.productName, 'Товар hive');

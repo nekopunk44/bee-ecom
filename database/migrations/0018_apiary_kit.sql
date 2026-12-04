@@ -173,7 +173,7 @@ BEGIN
                 'costMinor', (pick->>'totalMinor')::bigint);
             CONTINUE;
         END IF;
-        lines := lines || (jsonb_build_object('slot', slot.code) || pick);
+        lines := lines || (jsonb_build_object('slot', slot.code, 'basis', slot.basis) || pick);
         total := total + (pick->>'totalMinor')::bigint;
         IF slot.required THEN required_total := required_total + (pick->>'totalMinor')::bigint; END IF;
         chosen := array_append(chosen, slot.code);
