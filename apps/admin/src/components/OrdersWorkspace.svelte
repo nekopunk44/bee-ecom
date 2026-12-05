@@ -1740,6 +1740,43 @@
     .path span {
       font-size: 0.6875rem;
     }
+    /* Пять подписей в ряд на телефоне налезают друг на друга: видна только текущая,
+       остальные остаются для экранного диктора. */
+    .path li:not(.now) span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .path li.now span {
+      white-space: nowrap;
+    }
+    /* Строка товара: название во всю ширину, под ним количество и сумма. */
+    .good {
+      display: grid;
+      grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+      grid-template-areas:
+        'hex name name'
+        'hex qty total';
+      align-items: center;
+      gap: 0.25rem 0.875rem;
+    }
+    .good-hex {
+      grid-area: hex;
+      align-self: start;
+    }
+    .good-name {
+      grid-area: name;
+    }
+    .qty {
+      grid-area: qty;
+    }
+    .good b {
+      grid-area: total;
+      min-width: 0;
+    }
   }
   @keyframes pulse {
     0% {
