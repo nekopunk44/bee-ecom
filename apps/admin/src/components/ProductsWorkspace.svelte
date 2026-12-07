@@ -744,10 +744,27 @@
     .bar {
       padding: 0 0 0.75rem;
     }
+    /* Статусы — переключатель из четырёх частей, как в заказах. */
     .tabs {
-      gap: 1rem;
-      overflow-x: auto;
-      flex-wrap: nowrap;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--color-line);
+    }
+    .tabs button {
+      min-height: 2.375rem;
+      padding: 0 0.375rem;
+      border: 0;
+      border-radius: 999px;
+      color: var(--color-ink);
+      font-size: 0.8125rem;
+      white-space: nowrap;
+    }
+    .tabs button[aria-pressed='true'] {
+      background: var(--color-ink);
+      color: #ffffff;
     }
     .table-wrap {
       display: none;

@@ -122,6 +122,12 @@
     }
   }
   onMount(() => void load());
+  // На телефоне открытая запись — отдельный экран: меню снизу прячется, как в заказе.
+  $effect(() => {
+    if (!open) return;
+    document.documentElement.toggleAttribute('data-ref-open', true);
+    return () => document.documentElement.removeAttribute('data-ref-open');
+  });
 
   function pick(next: Kind) {
     kind = next;
@@ -333,7 +339,7 @@
   </form>
 {/snippet}
 
-<header class="head">
+<header class="head" class:editing={open !== ''}>
   <h1>Справочники</h1>
   <div class="tabs" role="tablist" aria-label="Справочник">
     {#each ['categories', 'brands', 'attributes'] as const as value (value)}
@@ -352,7 +358,7 @@
 {#if error}<p role="alert" class="message error">{error}</p>{/if}
 {#if notice}<p role="status" class="message">{notice}</p>{/if}
 
-<div class="columns">
+<div class="columns" class:editing={open !== ''}>
   <section class="ref-panel" aria-label={info[kind].tab} aria-busy={loading}>
     <div class="panel-head">
       <div>
@@ -374,6 +380,9 @@
     </div>
 
     {#if open === 'new'}
+      <button class="back" type="button" onclick={() => toggle(null)}
+        ><Icon name="arrow" size={18} />{info[kind].add}</button
+      >
       <div class="new-box">{@render editor(null)}</div>
     {/if}
 
@@ -405,6 +414,9 @@
               >
             </button>
             {#if isOpen && current}
+              <button class="back" type="button" onclick={() => toggle(row)}
+                ><Icon name="arrow" size={18} />{row.nameRu}</button
+              >
               <div class="open-box">{@render editor(current)}</div>
             {/if}
           </li>
@@ -908,9 +920,38 @@
     box-shadow: none;
   }
 
+  /* Кнопка «назад» нужна только телефону: там открытая запись — отдельный экран. */
+  .back {
+    display: none;
+  }
   @media (max-width: 47.99rem) {
     .head {
       gap: 0.75rem;
+    }
+    .head.editing .tabs,
+    .columns.editing .panel-head,
+    .columns.editing li:not(.open),
+    .columns.editing li.open > .row {
+      display: none;
+    }
+    .back {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 3rem;
+      margin-bottom: 0.5rem;
+      padding: 0 0.25rem;
+      border: 0;
+      background: transparent;
+      color: var(--color-ink);
+      font: inherit;
+      font-size: 1.125rem;
+      font-weight: 800;
+      text-align: left;
+      cursor: pointer;
+    }
+    .back :global(svg) {
+      rotate: 180deg;
     }
     .tabs {
       flex: 1 1 100%;

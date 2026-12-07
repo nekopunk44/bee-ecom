@@ -624,7 +624,7 @@
       padding-bottom: 7rem;
     }
     /* В редакторе товара и в открытом заказе внизу экрана — их кнопка, а не меню. */
-    :global(html:is([data-editing], [data-order-open])) nav {
+    :global(html:is([data-editing], [data-order-open], [data-ref-open])) nav {
       display: none;
     }
   }

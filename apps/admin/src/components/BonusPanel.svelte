@@ -309,6 +309,8 @@
   }
   .card {
     display: grid;
+    /* Одна колонка по ширине карточки: иначе длинная строка внутри растягивала её за край телефона. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     margin-bottom: 1.1rem;
     padding: 1.25rem 1.5rem 1.5rem;
