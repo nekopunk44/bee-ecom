@@ -239,3 +239,100 @@ test('a promo code is added with conditions and a running one is stopped', async
     'Закончился',
   );
 });
+
+test('a sale covers a category for a period and the shop rules are set once', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/auth/session', (route) =>
+    route.fulfill({
+      json: { email: 'manager@example.test', permissions: ['loyalty.manage'] },
+    }),
+  );
+  await page.route('**/api/v1/catalog/metadata*', (route) =>
+    route.fulfill({
+      json: {
+        categories: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            slug: 'feeding',
+            name: 'Уход и подкормка',
+          },
+        ],
+        brands: [],
+        attributes: [],
+      },
+    }),
+  );
+  type Sale = Record<string, unknown> & { id: string; status: string };
+  let sales: Sale[] = [];
+  let rules = { saleWithLevel: 'max', promoOnSale: false, bonusOnSale: true };
+  const sent: { method: string; path: string; body: unknown }[] = [];
+  await page.route(/\/api\/v1\/admin\/loyalty/, (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/sale-rules')) {
+      rules = request.postDataJSON();
+      sent.push({ method: 'PUT', path, body: rules });
+      return route.fulfill({ json: rules });
+    }
+    if (!path.includes('/sales'))
+      return route.fulfill({ json: { period: 'all', levels: [] } });
+    if (request.method() === 'GET')
+      return route.fulfill({ json: { sales, rules } });
+    const body = request.postDataJSON();
+    sent.push({ method: request.method(), path, body });
+    const saved = {
+      id: '55555555-5555-4555-8555-555555555555',
+      ...body,
+      targets: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Уход и подкормка',
+        },
+      ],
+      status: 'live',
+      products: 3,
+      sold: 0,
+    };
+    sales = [saved];
+    return route.fulfill({ status: 201, json: saved });
+  });
+
+  await page.goto('http://127.0.0.1:4173');
+  await page.getByRole('tab', { name: 'Акции' }).click();
+  await expect(
+    page.getByText('Акций пока нет.', { exact: false }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Новая акция' }).click();
+  await page.getByLabel('Название по-русски').fill('Подготовка к зимовке');
+  await page.getByLabel('По-румынски').fill('Pregătire de iernare');
+  await page.getByRole('button', { name: 'Уход и подкормка' }).click();
+  await page.getByRole('textbox', { name: /Скидка/ }).fill('15');
+  await page.getByRole('button', { name: 'Добавить акцию' }).click();
+  await expect(
+    page.getByText('Акция «Подготовка к зимовке» добавлена.'),
+  ).toBeVisible();
+  expect(sent[0]).toMatchObject({
+    method: 'POST',
+    body: {
+      nameRu: 'Подготовка к зимовке',
+      nameRo: 'Pregătire de iernare',
+      discountPercent: 15,
+      scope: 'category',
+      targets: ['11111111-1111-4111-8111-111111111111'],
+      endsOn: null,
+      showOldPrice: true,
+    },
+  });
+  const row = page.getByRole('button', { name: /Подготовка к зимовке/ });
+  await expect(row).toContainText('−15%');
+  await expect(row).toContainText('Категория «Уход и подкормка»');
+  await expect(row).toContainText('Идёт');
+
+  await page.getByRole('radio', { name: 'Обе сразу' }).click();
+  await expect(page.getByRole('radio', { name: 'Обе сразу' })).toBeChecked();
+  expect(sent.at(-1)).toMatchObject({
+    path: '/api/v1/admin/loyalty/sale-rules',
+    body: { saleWithLevel: 'both', promoOnSale: false, bonusOnSale: true },
+  });
+});

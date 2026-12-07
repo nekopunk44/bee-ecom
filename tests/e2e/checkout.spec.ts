@@ -14,6 +14,8 @@ const cartItem = {
   variantName: 'Стандарт',
   quantity: 2,
   unitPriceMinor: 125050,
+  fullPriceMinor: 125050,
+  sale: null,
   currency: 'MDL',
   available: 7,
 };
@@ -21,6 +23,7 @@ const cartItem = {
 const checkout = {
   cart: { items: [cartItem] },
   itemsTotalMinor: 250100,
+  saleMinor: 0,
   level: {
     name: 'Новичок',
     discountPercent: 0,
@@ -278,6 +281,46 @@ test('список заказов ведёт к заказу; без входа 
   await expect(
     page.getByText('Войдите в аккаунт, чтобы оформить заказ.'),
   ).toBeVisible();
+});
+
+test('акция: товары по старой цене, отдельная строка «Акции» и итог по новой', async ({
+  page,
+}) => {
+  await page.route(
+    (url) => url.pathname === '/api/v1/checkout',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...checkout,
+          cart: {
+            items: [
+              {
+                ...cartItem,
+                unitPriceMinor: 100040,
+                sale: {
+                  id: '77777777-7777-4777-8777-777777777777',
+                  name: { ru: 'Подготовка к зимовке', ro: 'Iernare' },
+                  percent: 20,
+                  priceMinor: 100040,
+                  showOldPrice: true,
+                  endsOn: null,
+                },
+              },
+            ],
+          },
+          itemsTotalMinor: 200080,
+          saleMinor: 50020,
+        },
+      }),
+  );
+  await page.goto('http://127.0.0.1:4321/ru/checkout/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  const summary = page.locator('dl').filter({ hasText: 'Итого' });
+  await expect(summary.getByText(/2\s501,00/)).toBeVisible();
+  await expect(summary.getByText('Акции')).toBeVisible();
+  await expect(summary.getByText(/500,20/)).toBeVisible();
+  // 2 000,80 по акции + 50,00 доставки курьером
+  await expect(summary.getByText(/2\s050,80/)).toBeVisible();
 });
 
 test('скидка уровня видна в оформлении и уменьшает итог', async ({ page }) => {

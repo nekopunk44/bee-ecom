@@ -500,6 +500,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/loyalty/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sales, running first, and how they sit with other discounts */
+        get: operations["listSales"];
+        put?: never;
+        /** Add a sale */
+        post: operations["createSale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/sales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a sale; a finished one starts again with new dates */
+        put: operations["updateSale"];
+        post?: never;
+        /** Delete a sale no order used */
+        delete: operations["deleteSale"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/sales/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a running sale today */
+        post: operations["stopSale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/loyalty/sale-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** How sales sit with the level discount, promo codes and points */
+        put: operations["saveSaleRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -889,6 +961,60 @@ export interface components {
             /** @description Orders with this code that are not cancelled */
             uses: number;
         };
+        SaleDraft: {
+            nameRu: string;
+            nameRo: string;
+            discountPercent: number;
+            /** @enum {string} */
+            scope: "category" | "brand" | "products";
+            /** @description Categories, brands or products by id, as the scope says */
+            targets: string[];
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string | null;
+            showOldPrice: boolean;
+        };
+        AdminSale: {
+            /** Format: uuid */
+            id: string;
+            nameRu: string;
+            nameRo: string;
+            discountPercent: number;
+            /** @enum {string} */
+            scope: "category" | "brand" | "products";
+            targets: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string | null;
+            showOldPrice: boolean;
+            /** @enum {string} */
+            status: "live" | "soon" | "done";
+            /** @description Products the sale covers */
+            products: number;
+            /** @description Units sold at this sale in orders that are not cancelled */
+            sold: number;
+        };
+        SaleRules: {
+            /**
+             * @description On sale goods the larger of the two discounts, or both one after the other
+             * @enum {string}
+             */
+            saleWithLevel: "max" | "both";
+            /** @description A promo code also covers sale goods */
+            promoOnSale: boolean;
+            /** @description Sale goods earn points */
+            bonusOnSale: boolean;
+        };
+        AdminSales: {
+            sales: components["schemas"]["AdminSale"][];
+            rules: components["schemas"]["SaleRules"];
+        };
         CustomerBonus: {
             enabled: boolean;
             /** @description Points available now */
@@ -1027,7 +1153,11 @@ export interface components {
             name: string;
             variantName: string;
             quantity: number;
+            /** @description The price to pay, after a sale */
             unitPriceMinor: number;
+            /** @description The price before a sale */
+            fullPriceMinor: number;
+            sale: components["schemas"]["VariantSale"];
             /** @enum {string} */
             currency: "MDL";
             available: number;
@@ -1047,6 +1177,8 @@ export interface components {
         Checkout: {
             cart: components["schemas"]["CustomerCart"];
             itemsTotalMinor: number;
+            /** @description What sales took off, already inside the item prices */
+            saleMinor: number;
             level: components["schemas"]["CustomerLevel"];
             promo: {
                 code: string;
@@ -1055,7 +1187,7 @@ export interface components {
                  * @description Why the code takes nothing from this cart
                  * @enum {string|null}
                  */
-                failure: "NOT_FOUND" | "NOT_STARTED" | "EXPIRED" | "MIN_ORDER" | "FIRST_ORDER" | "USED_UP" | null;
+                failure: "NOT_FOUND" | "NOT_STARTED" | "EXPIRED" | "MIN_ORDER" | "FIRST_ORDER" | "USED_UP" | "SALE_ONLY" | null;
             } | null;
             bonus: components["schemas"]["CustomerBonus"];
             courierPriceMinor: number | null;
@@ -1207,6 +1339,7 @@ export interface components {
                 id: string;
                 /** @enum {string} */
                 currency: "MDL";
+                sale?: components["schemas"]["VariantSale"];
             })[];
             images: components["schemas"]["Image"][];
             stock?: components["schemas"]["ProductStock"];
@@ -1304,6 +1437,22 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description The running sale on this variant, or null */
+        VariantSale: {
+            /** Format: uuid */
+            id: string;
+            name: {
+                ru: string;
+                ro: string;
+            };
+            percent: number;
+            /** @description The price after the sale */
+            priceMinor: number;
+            /** @description Cross out the old price next to the new one */
+            showOldPrice: boolean;
+            /** Format: date */
+            endsOn: string | null;
+        } | null;
         /** @description Stock across warehouses; only the administration list carries it. */
         ProductStock: {
             onHand: number;
@@ -2376,6 +2525,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPromo"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    listSales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All sales and the shop rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSales"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    createSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleDraft"];
+            };
+        };
+        responses: {
+            /** @description Created and audited */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSale"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    updateSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleDraft"];
+            };
+        };
+        responses: {
+            /** @description Saved and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSale"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    deleteSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                    };
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    stopSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSale"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    saveSaleRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleRules"];
+            };
+        };
+        responses: {
+            /** @description Saved and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleRules"];
                 };
             };
             default: components["responses"]["ApiError"];

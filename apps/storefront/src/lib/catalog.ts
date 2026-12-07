@@ -9,6 +9,25 @@ export const money = (minor: number, locale: string) =>
     style: 'currency',
     currency: 'MDL',
   }).format(minor / 100);
+type Variant = Product['variants'][number];
+/** Сколько покупатель платит за вариант: цена со скидкой акции, если акция идёт. */
+export const payMinor = (variant: Variant) =>
+  variant.sale?.priceMinor ?? variant.priceMinor;
+/**
+ * Цена товара на карточке: самый дешёвый вариант с учётом акций, его старая цена
+ * (если акция велит её показывать) и самая большая скидка среди вариантов.
+ */
+export function cardPrice(variants: Variant[]) {
+  const pays = variants.map(payMinor);
+  const price = Math.min(...pays);
+  const cheapest = variants.find((v) => payMinor(v) === price);
+  return {
+    price,
+    several: new Set(pays).size > 1,
+    old: cheapest?.sale?.showOldPrice ? cheapest.priceMinor : null,
+    percent: Math.max(0, ...variants.map((v) => v.sale?.percent ?? 0)),
+  };
+}
 export const catalogText = {
   ru: {
     title: 'Оборудование для вашей пасеки',

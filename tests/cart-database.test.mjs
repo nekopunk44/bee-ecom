@@ -92,6 +92,8 @@ test('customer cart is persistent, owner-scoped, localized and uses current pric
       variantName: '500 g',
       quantity: 2,
       unitPriceMinor: 12500,
+      fullPriceMinor: 12500,
+      sale: null,
       currency: 'MDL',
       available: 7,
     },

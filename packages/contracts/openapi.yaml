@@ -720,6 +720,123 @@ paths:
               schema: { $ref: '#/components/schemas/AdminPromo' }
         default:
           $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/sales:
+    get:
+      operationId: listSales
+      summary: Sales, running first, and how they sit with other discounts
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: All sales and the shop rules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSales' }
+        default:
+          $ref: '#/components/responses/ApiError'
+    post:
+      operationId: createSale
+      summary: Add a sale
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleDraft' }
+      responses:
+        '201':
+          description: Created and audited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSale' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/sales/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: updateSale
+      summary: Change a sale; a finished one starts again with new dates
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleDraft' }
+      responses:
+        '200':
+          description: Saved and audited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSale' }
+        default:
+          $ref: '#/components/responses/ApiError'
+    delete:
+      operationId: deleteSale
+      summary: Delete a sale no order used
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      responses:
+        '200':
+          description: Deleted and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/sales/{id}/stop:
+    post:
+      operationId: stopSale
+      summary: End a running sale today
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Stopped and audited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSale' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/admin/loyalty/sale-rules:
+    put:
+      operationId: saveSaleRules
+      summary: How sales sit with the level discount, promo codes and points
+      tags: [Loyalty]
+      security:
+        - AdminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleRules' }
+      responses:
+        '200':
+          description: Saved and audited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaleRules' }
+        default:
+          $ref: '#/components/responses/ApiError'
   /api/v1/auth/login:
     $ref: './catalog.json#/endpoints/login'
   /api/v1/auth/register:
@@ -1203,6 +1320,96 @@ components:
             uses:
               type: integer
               description: Orders with this code that are not cancelled
+    SaleDraft:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          nameRu,
+          nameRo,
+          discountPercent,
+          scope,
+          targets,
+          startsOn,
+          endsOn,
+          showOldPrice,
+        ]
+      properties:
+        nameRu: { type: string, minLength: 1, maxLength: 80 }
+        nameRo: { type: string, minLength: 1, maxLength: 80 }
+        discountPercent: { type: integer, minimum: 1, maximum: 90 }
+        scope: { type: string, enum: [category, brand, products] }
+        targets:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: Categories, brands or products by id, as the scope says
+          items: { type: string, format: uuid }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date, nullable: true }
+        showOldPrice: { type: boolean }
+    AdminSale:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          nameRu,
+          nameRo,
+          discountPercent,
+          scope,
+          targets,
+          startsOn,
+          endsOn,
+          showOldPrice,
+          status,
+          products,
+          sold,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        nameRu: { type: string }
+        nameRo: { type: string }
+        discountPercent: { type: integer, minimum: 1, maximum: 90 }
+        scope: { type: string, enum: [category, brand, products] }
+        targets:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date, nullable: true }
+        showOldPrice: { type: boolean }
+        status: { type: string, enum: [live, soon, done] }
+        products: { type: integer, description: Products the sale covers }
+        sold:
+          type: integer
+          description: Units sold at this sale in orders that are not cancelled
+    SaleRules:
+      type: object
+      additionalProperties: false
+      required: [saleWithLevel, promoOnSale, bonusOnSale]
+      properties:
+        saleWithLevel:
+          type: string
+          enum: [max, both]
+          description: On sale goods the larger of the two discounts, or both one after the other
+        promoOnSale:
+          { type: boolean, description: A promo code also covers sale goods }
+        bonusOnSale: { type: boolean, description: Sale goods earn points }
+    AdminSales:
+      type: object
+      additionalProperties: false
+      required: [sales, rules]
+      properties:
+        sales:
+          type: array
+          items: { $ref: '#/components/schemas/AdminSale' }
+        rules: { $ref: '#/components/schemas/SaleRules' }
     CustomerBonus:
       type: object
       additionalProperties: false
@@ -1422,6 +1629,8 @@ components:
           variantName,
           quantity,
           unitPriceMinor,
+          fullPriceMinor,
+          sale,
           currency,
           available,
         ]
@@ -1432,7 +1641,16 @@ components:
         name: { type: string }
         variantName: { type: string }
         quantity: { type: integer, minimum: 1, maximum: 100 }
-        unitPriceMinor: { type: integer, minimum: 0 }
+        unitPriceMinor:
+          type: integer
+          minimum: 0
+          description: The price to pay, after a sale
+        fullPriceMinor:
+          type: integer
+          minimum: 0
+          description: The price before a sale
+        sale:
+          $ref: './catalog.json#/schemas/VariantSale'
         currency: { type: string, enum: [MDL] }
         available: { type: integer, minimum: 0 }
     PlaceOrderRequest:
@@ -1472,6 +1690,7 @@ components:
         [
           cart,
           itemsTotalMinor,
+          saleMinor,
           level,
           promo,
           bonus,
@@ -1484,6 +1703,10 @@ components:
         itemsTotalMinor:
           type: integer
           minimum: 0
+        saleMinor:
+          type: integer
+          minimum: 0
+          description: What sales took off, already inside the item prices
         level:
           $ref: '#/components/schemas/CustomerLevel'
         promo:
@@ -1505,6 +1728,7 @@ components:
                   MIN_ORDER,
                   FIRST_ORDER,
                   USED_UP,
+                  SALE_ONLY,
                   null,
                 ]
               description: Why the code takes nothing from this cart

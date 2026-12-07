@@ -10,6 +10,8 @@ import {
   catalogApi,
   catalogText,
   money,
+  payMinor,
+  cardPrice,
   type Product,
   type Metadata,
 } from '../../../lib/catalog';
@@ -44,7 +46,7 @@ const hero = product?.images[0];
 const credits = product ? (demoPhotos[product.slug] ?? []) : [];
 const variants = product?.variants.filter((v) => v.active) ?? [];
 const single = variants.length === 1;
-const lowest = Math.min(...variants.map((v) => v.priceMinor));
+const { price: lowest, old: lowestOld, percent } = cardPrice(variants);
 const attribute = (code: string) =>
   metadata?.attributes.find((a) => a.code === code);
 const label =
@@ -65,7 +67,7 @@ const structured = product
       image: product.images.map((i) => new URL(i.url, Astro.site).href),
       offers: product.variants.map((v) => ({
         '@type': 'Offer',
-        price: (v.priceMinor / 100).toFixed(2),
+        price: (payMinor(v) / 100).toFixed(2),
         priceCurrency: 'MDL',
         url: new URL(Astro.url.pathname, Astro.site).href,
       })),
@@ -160,6 +162,8 @@ const structured = product
               <p class="price rise" data-step="2">
                 {!single && <span>{t.from}</span>}
                 {money(lowest, locale)}
+                {lowestOld && <s class="old">{money(lowestOld, locale)}</s>}
+                {percent > 0 && <span class="off">−{percent}%</span>}
               </p>
             )}
             <div class="variants rise" data-step="3">
@@ -169,7 +173,10 @@ const structured = product
                     <h2>{variant.name}</h2>
                     {!single && (
                       <p class="variant-price">
-                        {money(variant.priceMinor, locale)}
+                        {money(payMinor(variant), locale)}
+                        {variant.sale?.showOldPrice && (
+                          <s class="old">{money(variant.priceMinor, locale)}</s>
+                        )}
                       </p>
                     )}
                   </div>
@@ -445,5 +452,29 @@ const structured = product
     .product {
       align-items: start;
     }
+  }
+  /* Акция: старая цена зачёркнута рядом с новой, скидка медовой плашкой. */
+  .price .old {
+    margin-left: 0.4rem;
+    color: var(--color-muted);
+    font-size: 0.8em;
+    font-weight: 500;
+    text-decoration-thickness: 1.5px;
+  }
+  .price .off {
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: var(--color-honey);
+    color: var(--color-ink);
+    font-size: 0.75em;
+    font-weight: 800;
+    vertical-align: middle;
+  }
+  .variant-price .old {
+    margin-left: 0.4rem;
+    color: var(--color-muted);
+    font-size: 0.85em;
+    font-weight: 500;
   }
 </style>

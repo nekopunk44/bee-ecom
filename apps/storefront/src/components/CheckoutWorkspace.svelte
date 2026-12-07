@@ -53,6 +53,7 @@
         'При получении, наличными или картой. Онлайн-оплату пока не принимаем.',
       summary: 'Ваш заказ',
       items: 'Товары',
+      sales: 'Акции',
       shipping: 'Доставка',
       free: 'Бесплатно',
       courierLater: 'Стоимость сообщим при подтверждении',
@@ -73,6 +74,8 @@
         MIN_ORDER: 'Сумма заказа меньше, чем нужно для промокода.',
         FIRST_ORDER: 'Промокод действует только на первый заказ.',
         USED_UP: 'Вы уже использовали этот промокод.',
+        SALE_ONLY:
+          'Промокод не действует на товары по акции, а других в корзине нет.',
       },
       payWithPoints: (points: number) => `Оплатить баллами ${points} L`,
       pointsBalance: (points: number) =>
@@ -137,6 +140,7 @@
         'La primire, numerar sau cu cardul. Plata online nu este disponibilă deocamdată.',
       summary: 'Comanda ta',
       items: 'Produse',
+      sales: 'Promoții',
       shipping: 'Livrare',
       free: 'Gratuit',
       courierLater: 'Costul îl comunicăm la confirmare',
@@ -157,6 +161,8 @@
         MIN_ORDER: 'Suma comenzii este mai mică decât cere codul.',
         FIRST_ORDER: 'Codul este valabil doar la prima comandă.',
         USED_UP: 'Ați folosit deja acest cod.',
+        SALE_ONLY:
+          'Codul nu se aplică produselor la promoție, iar altele nu sunt în coș.',
       },
       payWithPoints: (points: number) => `Achitați cu puncte ${points} L`,
       pointsBalance: (points: number) =>
@@ -617,8 +623,19 @@
         <dl>
           <div>
             <dt>{copy.items}</dt>
-            <dd>{formatMoney(locale, checkout.itemsTotalMinor)}</dd>
+            <dd>
+              {formatMoney(
+                locale,
+                checkout.itemsTotalMinor + checkout.saleMinor,
+              )}
+            </dd>
           </div>
+          {#if checkout.saleMinor > 0}
+            <div class="discount">
+              <dt>{copy.sales}</dt>
+              <dd>−{formatMoney(locale, checkout.saleMinor)}</dd>
+            </div>
+          {/if}
           {#if checkout.level.discountMinor > 0}
             <div class="discount">
               <dt>{copy.levelDiscount} «{checkout.level.name}»</dt>

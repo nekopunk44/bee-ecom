@@ -29,6 +29,15 @@ public:
                           const std::string& correlation) const;
     Json::Value deletePromo(const std::string& key, const std::string& actor,
                             const std::string& correlation) const;
+    Json::Value sales() const;
+    Json::Value saveSale(const std::string& key, const Json::Value& body,
+                         const std::string& actor, const std::string& correlation) const;
+    Json::Value stopSale(const std::string& key, const std::string& actor,
+                         const std::string& correlation) const;
+    Json::Value deleteSale(const std::string& key, const std::string& actor,
+                           const std::string& correlation) const;
+    Json::Value saveSaleRules(const Json::Value& body, const std::string& actor,
+                              const std::string& correlation) const;
 private:
     drogon::orm::DbClientPtr db_;
 };
