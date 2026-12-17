@@ -109,6 +109,16 @@
       .map((system) => system.code)
       .filter((system) => chosen.has(system));
   }
+  const slotOptions = $derived([
+    { value: '', label: 'Не участвует' },
+    ...metadata.apiarySlots.map((slot) => ({
+      value: slot.code,
+      label: slot.required ? slot.name : `${slot.name}, по желанию`,
+    })),
+  ]);
+  const slotNote = $derived(
+    metadata.apiarySlots.find((slot) => slot.code === draft.apiarySlot)?.note,
+  );
   function back() {
     if (dirty) leaving = true;
     else onCancel();
@@ -453,7 +463,7 @@
                       >{/if}
                   </td>
                 </tr>
-                {#if Object.keys(variant.attributes).length || metadata.attributes.length || metadata.hiveSystems.length}
+                {#if Object.keys(variant.attributes).length || metadata.attributes.length || metadata.hiveSystems.length || draft.apiarySlot}
                   <tr class="attrs">
                     <td colspan="5">
                       {#if metadata.hiveSystems.length}
@@ -480,6 +490,29 @@
                             >
                           {/if}
                         </div>
+                      {/if}
+                      {#if draft.apiarySlot}
+                        <!-- Конфигуратор пасеки считает штуки: коробка из десяти рамок закрывает десять мест. -->
+                        <label class="attr pack"
+                          >Штук в упаковке<input
+                            type="number"
+                            min="1"
+                            max="1000"
+                            step="1"
+                            required
+                            value={variant.packSize ?? 1}
+                            oninput={(event) =>
+                              (variant.packSize = Math.min(
+                                1000,
+                                Math.max(
+                                  1,
+                                  Math.round(
+                                    Number(event.currentTarget.value) || 1,
+                                  ),
+                                ),
+                              ))}
+                          /></label
+                        >
                       {/if}
                       {#each Object.keys(variant.attributes) as code}
                         <label class="attr"
@@ -659,6 +692,22 @@
             onChange={(value) => (draft.brandId = value || null)}
           />
         </div>
+        {#if metadata.apiarySlots.length}
+          <div class="group">
+            <span class="group-label">Подбор пасеки</span>
+            <ChipSelect
+              label="Место в подборе пасеки"
+              value={draft.apiarySlot ?? ''}
+              options={slotOptions}
+              onChange={(value) => (draft.apiarySlot = value || null)}
+            />
+            <small class="hint"
+              >{slotNote
+                ? `${slotNote} Конфигуратор берёт самый дешёвый подходящий товар в наличии.`
+                : 'Товар не предлагается в конфигураторе пасеки.'}</small
+            >
+          </div>
+        {/if}
         <label class="field"
           >Адрес на сайте<span class="slug"
             ><span>/catalog/</span><input
@@ -1220,6 +1269,9 @@
     background: var(--color-sand);
     font-size: 0.8125rem;
     font-weight: 650;
+  }
+  .attr.pack input {
+    width: 5rem;
   }
   .attr input {
     width: 8rem;

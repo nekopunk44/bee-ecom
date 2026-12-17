@@ -81,6 +81,12 @@
             "pattern": "^[a-z][a-z0-9_]{1,31}$"
           },
           "description": "Hive systems this variant is made for (ADR 0014). Empty or missing: it fits any hive"
+        },
+        "packSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Units in one variant, such as ten frames in a box (ADR 0015). Missing: kept when updating, 1 when creating"
         }
       }
     },
@@ -141,6 +147,12 @@
             "type": "string",
             "format": "uuid"
           }
+        },
+        "apiarySlot": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,31}$",
+          "nullable": true,
+          "description": "The place this product fills in the apiary configurator (ADR 0015); null keeps it out. Missing: kept when updating"
         }
       }
     },
@@ -155,7 +167,8 @@
         "categoryIds",
         "translations",
         "variants",
-        "images"
+        "images",
+        "apiarySlot"
       ],
       "properties": {
         "id": {
@@ -205,7 +218,7 @@
               },
               {
                 "type": "object",
-                "required": ["id", "currency", "hiveSystems"],
+                "required": ["id", "currency", "hiveSystems", "packSize"],
                 "properties": {
                   "id": {
                     "type": "string",
@@ -224,6 +237,10 @@
                       "type": "string"
                     },
                     "description": "Codes in the order of the hive systems"
+                  },
+                  "packSize": {
+                    "type": "integer",
+                    "minimum": 1
                   }
                 }
               }
@@ -238,6 +255,11 @@
         },
         "stock": {
           "$ref": "#/schemas/ProductStock"
+        },
+        "apiarySlot": {
+          "type": "string",
+          "nullable": true,
+          "description": "The place in the apiary configurator"
         }
       }
     },
@@ -336,7 +358,13 @@
     },
     "Metadata": {
       "type": "object",
-      "required": ["categories", "brands", "attributes", "hiveSystems"],
+      "required": [
+        "categories",
+        "brands",
+        "attributes",
+        "hiveSystems",
+        "apiarySlots"
+      ],
       "properties": {
         "categories": {
           "type": "array",
@@ -373,6 +401,13 @@
           "items": {
             "$ref": "#/schemas/HiveSystem"
           }
+        },
+        "apiarySlots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/schemas/ApiarySlot"
+          },
+          "description": "In the order the configurator fills them"
         }
       }
     },
@@ -522,7 +557,8 @@
         "name",
         "frameWidthMm",
         "frameHeightMm",
-        "superFrameHeightMm"
+        "superFrameHeightMm",
+        "framesPerHive"
       ],
       "properties": {
         "code": {
@@ -545,6 +581,200 @@
           "minimum": 1,
           "nullable": true,
           "description": "The honey super frame; null when the hive has no supers"
+        },
+        "framesPerHive": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Frames in a full hive; the configurator buys frames for it"
+        }
+      }
+    },
+    "ApiarySlot": {
+      "type": "object",
+      "required": ["code", "name", "note", "required"],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "description": "Why a beginner needs it"
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Bought first; without it the apiary does not work"
+        }
+      }
+    },
+    "ApiaryKitLine": {
+      "type": "object",
+      "required": [
+        "slot",
+        "basis",
+        "productId",
+        "slug",
+        "productName",
+        "image",
+        "variantId",
+        "sku",
+        "variantName",
+        "units",
+        "packSize",
+        "quantity",
+        "priceMinor",
+        "totalMinor"
+      ],
+      "properties": {
+        "slot": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["colony", "frame", "apiary"],
+          "description": "How units are counted: per colony, one per frame of every hive, or for the whole apiary"
+        },
+        "productId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "productName": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string",
+          "nullable": true,
+          "description": "A 320 px picture of the product"
+        },
+        "variantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sku": {
+          "type": "string"
+        },
+        "variantName": {
+          "type": "string"
+        },
+        "units": {
+          "type": "integer",
+          "description": "Units the apiary needs, such as 24 frames"
+        },
+        "packSize": {
+          "type": "integer"
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Variants to buy: units divided by the pack size, rounded up"
+        },
+        "priceMinor": {
+          "type": "integer",
+          "description": "One variant after a running sale"
+        },
+        "totalMinor": {
+          "type": "integer"
+        }
+      }
+    },
+    "ApiaryKitSkip": {
+      "type": "object",
+      "required": ["slot", "reason"],
+      "properties": {
+        "slot": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["owned", "budget", "unavailable", "no_supers", "needs"],
+          "description": "owned: the customer has it; budget: it did not fit; unavailable: no product fits the system in stock; no_supers: the system has no honey supers; needs: the place it depends on is not in the kit"
+        },
+        "costMinor": {
+          "type": "integer",
+          "description": "With budget: what the place would cost"
+        },
+        "needs": {
+          "type": "string",
+          "description": "With needs: the missing place"
+        }
+      }
+    },
+    "ApiaryKit": {
+      "type": "object",
+      "required": [
+        "hiveSystem",
+        "colonies",
+        "budgetMinor",
+        "totalMinor",
+        "requiredMinor",
+        "fits",
+        "complete",
+        "shortfallMinor",
+        "maxColonies",
+        "lines",
+        "skipped"
+      ],
+      "properties": {
+        "hiveSystem": {
+          "type": "object",
+          "required": ["code", "name", "framesPerHive"],
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "framesPerHive": {
+              "type": "integer"
+            }
+          }
+        },
+        "colonies": {
+          "type": "integer"
+        },
+        "budgetMinor": {
+          "type": "integer"
+        },
+        "totalMinor": {
+          "type": "integer"
+        },
+        "requiredMinor": {
+          "type": "integer",
+          "description": "The required places alone"
+        },
+        "fits": {
+          "type": "boolean",
+          "description": "The required places fit the budget"
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "Every required place has a product or is owned"
+        },
+        "shortfallMinor": {
+          "type": "integer"
+        },
+        "maxColonies": {
+          "type": "integer",
+          "nullable": true,
+          "description": "When the required places do not fit: the most colonies they fit for, 0 if none"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/schemas/ApiaryKitLine"
+          },
+          "description": "Required places first, then the others in their order"
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/schemas/ApiaryKitSkip"
+          }
         }
       }
     }
@@ -1256,6 +1486,79 @@
                 "$ref": "#/schemas/ReferenceDraft"
               }
             }
+          }
+        }
+      }
+    },
+    "apiaryKit": {
+      "get": {
+        "operationId": "getApiaryKit",
+        "summary": "Choose the equipment for an apiary within a budget",
+        "description": "Fills the places of a beginner apiary from the catalog (ADR 0015): the cheapest product in stock that fits the hive system for each place, required places first, the others while the budget lasts.",
+        "tags": ["Catalog"],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "budget",
+            "required": true,
+            "description": "In bani",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000000
+            }
+          },
+          {
+            "in": "query",
+            "name": "hive",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,31}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "colonies",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "owned",
+            "description": "Comma-separated places the customer already has",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,31}(,[a-z][a-z0-9_]{1,31}){0,19}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string",
+              "enum": ["ru", "ro"],
+              "default": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/schemas/ApiaryKit"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "./openapi.yaml#/components/responses/ApiError"
           }
         }
       }

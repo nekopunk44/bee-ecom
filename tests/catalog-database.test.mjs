@@ -392,6 +392,7 @@ test('hive systems: a variant keeps its systems and the public list keeps what f
       frameWidthMm: 435,
       frameHeightMm: 300,
       superFrameHeightMm: 145,
+      framesPerHive: 12,
     },
     {
       code: 'langstroth',
@@ -399,6 +400,7 @@ test('hive systems: a variant keeps its systems and the public list keeps what f
       frameWidthMm: 435,
       frameHeightMm: 230,
       superFrameHeightMm: 145,
+      framesPerHive: 10,
     },
     {
       code: 'horizontal',
@@ -406,6 +408,7 @@ test('hive systems: a variant keeps its systems and the public list keeps what f
       frameWidthMm: 435,
       frameHeightMm: 300,
       superFrameHeightMm: null,
+      framesPerHive: 20,
     },
   ]);
 });

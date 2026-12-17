@@ -21,7 +21,14 @@ export const GET: APIRoute = async ({ params, site }) => {
       ['ru', 'ro'].map((locale) => `/${locale}/catalog/${product.slug}/`),
     );
     if (page === 1)
-      paths.unshift('/ru/', '/ro/', '/ru/catalog/', '/ro/catalog/');
+      paths.unshift(
+        '/ru/',
+        '/ro/',
+        '/ru/catalog/',
+        '/ro/catalog/',
+        '/ru/configurator/',
+        '/ro/configurator/',
+      );
     const entries = paths
       .map((path) => `<url><loc>${new URL(path, site)}</loc></url>`)
       .join('');

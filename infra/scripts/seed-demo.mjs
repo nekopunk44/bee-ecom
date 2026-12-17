@@ -2,7 +2,7 @@
 // pictures, warehouses and stock. Safe to run again: existing categories, products
 // and warehouses are kept, stock is only received for products created now, an
 // existing product without pictures gets its category picture, and one created before
-// hive systems existed gets them.
+// hive systems or the apiary configurator existed gets its systems, place and packs.
 //
 //   DEMO_ADMIN_EMAIL=... DEMO_ADMIN_PASSWORD=... npm run demo:seed
 //   (or put both into .env.local; DEMO_ADMIN_URL defaults to the Vercel admin)
@@ -137,6 +137,8 @@ async function resave(id, change) {
     slug: current.slug,
     status: current.status,
     brandId: current.brandId,
+    // Undefined on an older API: JSON leaves the key out and the API keeps the value.
+    apiarySlot: current.apiarySlot,
     categoryIds: current.categoryIds,
     translations: current.translations,
     variants: current.variants.map(
@@ -148,6 +150,7 @@ async function resave(id, change) {
         active,
         attributes,
         hiveSystems = [],
+        packSize,
       }) => ({
         id,
         sku,
@@ -156,6 +159,7 @@ async function resave(id, change) {
         active,
         attributes,
         hiveSystems,
+        packSize,
       }),
     ),
     mediaIds: current.images.map((image) => image.id),
@@ -199,13 +203,35 @@ async function fitHives(existing, product) {
   return true;
 }
 
+// A product created before the apiary configurator gets its place and pack sizes.
+async function placeInKit(existing, product) {
+  const packs = new Map(
+    product.variants.map((variant) => [variant.sku, variant.packSize ?? 1]),
+  );
+  const missing =
+    (product.apiarySlot && !existing.apiarySlot) ||
+    existing.variants.some(
+      (variant) => (packs.get(variant.sku) ?? 1) !== (variant.packSize ?? 1),
+    );
+  if (!missing) return false;
+  await resave(existing.id, (draft) => {
+    draft.apiarySlot ??= product.apiarySlot ?? null;
+    for (const variant of draft.variants)
+      variant.packSize = packs.get(variant.sku) ?? variant.packSize ?? 1;
+  });
+  console.log(`Product ${product.slug} now has its place in the apiary kit`);
+  return true;
+}
+
 for (const product of products) {
   const existing = await api(`/products/${product.slug}?locale=ru`);
   if (existing.status === 200) {
     const fitted = await fitHives(existing.data, product);
+    const placed = await placeInKit(existing.data, product);
     if (existing.data.images.length === 0)
       await attachPicture(existing.data.id, product);
-    else if (!fitted) console.log(`Product ${product.slug} already exists`);
+    else if (!fitted && !placed)
+      console.log(`Product ${product.slug} already exists`);
     continue;
   }
   const category = categories.find((item) => item.slug === product.category);
@@ -216,17 +242,19 @@ for (const product of products) {
       slug: product.slug,
       status: 'active',
       brandId: brandIds.get(product.brand) ?? null,
+      apiarySlot: product.apiarySlot ?? null,
       categoryIds: [categoryIds.get(product.category)],
       mediaIds: media ? [media] : [],
       translations: { ru: product.ru, ro: product.ro },
       variants: product.variants.map(
-        ({ sku, name, priceMinor, hiveSystems = [] }) => ({
+        ({ sku, name, priceMinor, hiveSystems = [], packSize = 1 }) => ({
           sku,
           name,
           priceMinor,
           active: true,
           attributes: {},
           hiveSystems,
+          packSize,
         }),
       ),
     },

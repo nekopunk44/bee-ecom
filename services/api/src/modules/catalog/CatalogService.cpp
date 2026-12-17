@@ -52,6 +52,10 @@ void validateDraft(const Json::Value& draft) {
         text(translations[locale],"name",1,200); text(translations[locale],"description",0,20000);
         text(translations[locale],"seoTitle",0,200); text(translations[locale],"seoDescription",0,500);
     }
+    // The place in the apiary configurator; null or missing keeps the product out of it.
+    static const std::regex place("^[a-z][a-z0-9_]{1,31}$");
+    if (draft.isMember("apiarySlot") && !draft["apiarySlot"].isNull() && (!draft["apiarySlot"].isString() || !std::regex_match(draft["apiarySlot"].asString(),place)))
+        throw Error(422,"VALIDATION_FAILED","Invalid apiary place");
     const auto& variants=draft["variants"];
     if (!variants.isArray() || variants.empty() || variants.size()>50) throw Error(422,"VALIDATION_FAILED","Between 1 and 50 variants are required");
     std::set<std::string> skus, variantIds;
@@ -64,6 +68,8 @@ void validateDraft(const Json::Value& draft) {
         active = active || variant["active"].asBool();
         if (!variant["attributes"].isObject() || variant["attributes"].size()>30) throw Error(422,"VALIDATION_FAILED","Invalid attributes");
         for (const auto& key: variant["attributes"].getMemberNames()) text(variant["attributes"],key.c_str(),1,300);
+        if (variant.isMember("packSize") && (!variant["packSize"].isInt() || variant["packSize"].asInt()<1 || variant["packSize"].asInt()>1000))
+            throw Error(422,"VALIDATION_FAILED","Invalid pack size");
         // Without the list a variant fits any hive; the database rejects an unknown system.
         if (variant.isMember("hiveSystems")) {
             static const std::regex system("^[a-z][a-z0-9_]{1,31}$");
@@ -93,6 +99,34 @@ Filter parseFilter(const drogon::HttpRequestPtr& req) {
     f.minPrice=integer(req->getParameter("minPrice"),0,100000000); f.maxPrice=integer(req->getParameter("maxPrice"),100000000,100000000);
     if(!f.page || !f.limit || f.minPrice>f.maxPrice) throw Error(400,"INVALID_FILTER","Invalid page or price range");
     return f;
+}
+KitRequest parseKit(const std::string& budget,const std::string& hive,const std::string& colonies,const std::string& owned,const std::string& locale) {
+    static const std::regex code("^[a-z][a-z0-9_]{1,31}$");
+    KitRequest k;
+    if(!locale.empty()) k.locale=locale;
+    if(k.locale!="ru" && k.locale!="ro") throw Error(400,"INVALID_FILTER","Unsupported locale");
+    // Up to a million lei and fifty colonies: a beginner's apiary, not a farm.
+    if(budget.empty()) throw Error(400,"INVALID_FILTER","A budget is required");
+    k.budget=integer(budget,0,100000000);
+    k.colonies=static_cast<int>(integer(colonies,1,50));
+    if(!k.budget || !k.colonies) throw Error(400,"INVALID_FILTER","Invalid budget or number of colonies");
+    if(!std::regex_match(hive,code)) throw Error(400,"INVALID_FILTER","Invalid hive system");
+    k.hive=hive;
+    std::set<std::string> unique;
+    for(size_t start=0; !owned.empty() && start<=owned.size();) {
+        const auto end=std::min(owned.find(',',start),owned.size());
+        const auto item=owned.substr(start,end-start);
+        if(!std::regex_match(item,code) || !unique.insert(item).second || unique.size()>20) throw Error(400,"INVALID_FILTER","Invalid owned equipment");
+        start=end+1;
+    }
+    k.owned=owned;
+    return k;
+}
+Json::Value Service::apiaryKit(const KitRequest& request) const {
+    auto result=repository_->apiaryKit(request);
+    if(result.isMember("failure")) throw Error(400,"INVALID_FILTER",
+        result["failure"].asString()=="UNKNOWN_SYSTEM"?"Unknown hive system":"Unknown owned equipment");
+    return result;
 }
 Json::Value Service::list(const Filter& filter,bool admin) const {
     auto result=repository_->list(filter,admin);

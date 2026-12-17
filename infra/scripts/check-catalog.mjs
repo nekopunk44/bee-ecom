@@ -158,6 +158,7 @@ const draft = {
   slug: `ci-${suffix}`,
   status: 'draft',
   brandId: null,
+  apiarySlot: 'hive',
   categoryIds: [category.id],
   mediaIds: [media.id],
   translations: { ru: translation, ro: translation },
@@ -169,6 +170,7 @@ const draft = {
       active: true,
       attributes: {},
       hiveSystems: ['langstroth'],
+      packSize: 2,
     },
   ],
 };
@@ -222,6 +224,29 @@ assert.deepEqual(
   hiveMetadata.hiveSystems.map((system) => system.code),
   ['dadant', 'langstroth', 'horizontal'],
 );
+// The apiary kit binds a bigint, an integer and texts, which PGlite does not (ADR 0015).
+assert.equal(product.apiarySlot, 'hive');
+assert.equal(product.variants[0].packSize, 2);
+assert.equal(hiveMetadata.apiarySlots.length, 15);
+const kit = await (
+  await request(
+    '/apiary-kit?budget=100000000&hive=langstroth&colonies=2&owned=smoker,gloves&locale=ro',
+    200,
+  )
+).json();
+assert.deepEqual(kit.hiveSystem, {
+  code: 'langstroth',
+  name: 'Langstroth',
+  framesPerHive: 10,
+});
+assert.equal(kit.colonies, 2);
+assert.equal(kit.budgetMinor, 100000000);
+assert.ok(
+  kit.skipped.some((item) => item.slot === 'smoker' && item.reason === 'owned'),
+);
+await request('/apiary-kit?budget=0&hive=dadant', 400);
+await request('/apiary-kit?budget=1000&hive=national', 400);
+await request('/apiary-kit?budget=1000&hive=dadant&owned=teapot', 400);
 const adminList = await (
   await request('/admin/products?locale=ru&page=1&limit=12', 200)
 ).json();

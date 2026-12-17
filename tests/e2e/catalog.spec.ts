@@ -65,6 +65,9 @@ test('admin creates a translated product and keeps entered fields on revision co
       expect(draft.variants[0].priceMinor).toBe(12345);
       // Системы уходят в порядке справочника, а не в порядке нажатий.
       expect(draft.variants[0].hiveSystems).toEqual(['dadant', 'horizontal']);
+      // Место в подборе пасеки и коробка из десяти штук (ADR 0015).
+      expect(draft.apiarySlot).toBe('frame');
+      expect(draft.variants[0].packSize).toBe(10);
       creates++;
       await route.fulfill({ status: 201, json: { ...product, ...draft } });
     } else
@@ -101,6 +104,16 @@ test('admin creates a translated product and keeps entered fields on revision co
     'true',
   );
   await expect(hives).not.toContainText('подходит к любому улью');
+  // Штук в упаковке спрашивают, только когда у товара есть место в подборе.
+  await expect(page.getByLabel('Штук в упаковке')).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Место в подборе пасеки: Не участвует' })
+    .click();
+  await page.getByRole('option', { name: 'Рамки гнезда' }).click();
+  await expect(
+    page.getByText('Полный комплект рамок на каждый улей.'),
+  ).toBeVisible();
+  await page.getByLabel('Штук в упаковке').fill('10');
   // Румынское название не заполнено: редактор сам переключает язык и подсказывает.
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('на румынском');

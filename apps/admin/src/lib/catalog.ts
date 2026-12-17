@@ -23,6 +23,7 @@ export function draftOf(product: Product): Draft {
     slug: product.slug,
     status: product.status,
     brandId: product.brandId,
+    apiarySlot: product.apiarySlot ?? null,
     categoryIds: [...product.categoryIds],
     mediaIds: product.images.map((image) => image.id),
     translations: {

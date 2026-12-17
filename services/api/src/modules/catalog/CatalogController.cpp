@@ -15,6 +15,12 @@ void registerRoutes(std::shared_ptr<Service> service,std::shared_ptr<auth::Servi
     drogon::app().registerHandler("/api/v1/catalog/metadata",[service,&executor](const drogon::HttpRequestPtr& req,Reply&& cb) {
         dispatch(executor,req,std::move(cb),[=] { return drogon::HttpResponse::newHttpJsonResponse(service->metadata(parseFilter(req).locale)); });
     },{drogon::Get});
+    drogon::app().registerHandler("/api/v1/apiary-kit",[service,&executor](const drogon::HttpRequestPtr& req,Reply&& cb) {
+        dispatch(executor,req,std::move(cb),[=] {
+            return drogon::HttpResponse::newHttpJsonResponse(service->apiaryKit(parseKit(req->getParameter("budget"),
+                req->getParameter("hive"),req->getParameter("colonies"),req->getParameter("owned"),req->getParameter("locale"))));
+        });
+    },{drogon::Get});
     drogon::app().registerHandler("/api/v1/admin/products",[service,auth,&executor](const drogon::HttpRequestPtr& req,Reply&& cb) {
         dispatch(executor,req,std::move(cb),[=] {
             auth->requireOrigin(req); const auto principal=auth->require(req,"products.write");
