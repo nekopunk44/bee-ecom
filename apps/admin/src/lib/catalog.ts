@@ -32,6 +32,7 @@ export function draftOf(product: Product): Draft {
     variants: product.variants.map(({ currency: _, ...variant }) => ({
       ...variant,
       attributes: { ...variant.attributes },
+      hiveSystems: [...(variant.hiveSystems ?? [])],
     })),
   };
 }

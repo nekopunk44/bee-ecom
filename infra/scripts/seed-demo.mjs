@@ -1,7 +1,8 @@
 // Fills a demo stand with the catalog from infra/demo: categories, products with
 // pictures, warehouses and stock. Safe to run again: existing categories, products
-// and warehouses are kept, stock is only received for products created now, and an
-// existing product without pictures gets its category picture.
+// and warehouses are kept, stock is only received for products created now, an
+// existing product without pictures gets its category picture, and one created before
+// hive systems existed gets them.
 //
 //   DEMO_ADMIN_EMAIL=... DEMO_ADMIN_PASSWORD=... npm run demo:seed
 //   (or put both into .env.local; DEMO_ADMIN_URL defaults to the Vercel admin)
@@ -129,6 +130,41 @@ async function picture(kind) {
   return pictures.get(kind);
 }
 
+// The API takes the whole draft: the product is saved as it is now with one change.
+async function resave(id, change) {
+  const current = await must(`/admin/products/${id}`);
+  const draft = {
+    slug: current.slug,
+    status: current.status,
+    brandId: current.brandId,
+    categoryIds: current.categoryIds,
+    translations: current.translations,
+    variants: current.variants.map(
+      ({
+        id,
+        sku,
+        name,
+        priceMinor,
+        active,
+        attributes,
+        hiveSystems = [],
+      }) => ({
+        id,
+        sku,
+        name,
+        priceMinor,
+        active,
+        attributes,
+        hiveSystems,
+      }),
+    ),
+    mediaIds: current.images.map((image) => image.id),
+    revision: current.revision,
+  };
+  change(draft);
+  await must(`/admin/products/${id}`, { method: 'PUT', body: draft });
+}
+
 // A product created while picture uploads failed gets its picture on a later run.
 async function attachPicture(id, product) {
   const category = categories.find((item) => item.slug === product.category);
@@ -139,38 +175,37 @@ async function attachPicture(id, product) {
     );
     return;
   }
-  const current = await must(`/admin/products/${id}`);
-  await must(`/admin/products/${id}`, {
-    method: 'PUT',
-    body: {
-      slug: current.slug,
-      status: current.status,
-      brandId: current.brandId,
-      categoryIds: current.categoryIds,
-      translations: current.translations,
-      variants: current.variants.map(
-        ({ id, sku, name, priceMinor, active, attributes }) => ({
-          id,
-          sku,
-          name,
-          priceMinor,
-          active,
-          attributes,
-        }),
-      ),
-      mediaIds: [...current.images.map((image) => image.id), media],
-      revision: current.revision,
-    },
-  });
+  await resave(id, (draft) => draft.mediaIds.push(media));
   console.log(`Product ${product.slug} got its picture`);
+}
+
+// A product created before hive systems existed gets the systems of its variants.
+async function fitHives(existing, product) {
+  const wanted = new Map(
+    product.variants.map((variant) => [variant.sku, variant.hiveSystems ?? []]),
+  );
+  const missing = existing.variants.some(
+    (variant) =>
+      (wanted.get(variant.sku) ?? []).length > 0 &&
+      (variant.hiveSystems ?? []).length === 0,
+  );
+  if (!missing) return false;
+  await resave(existing.id, (draft) => {
+    for (const variant of draft.variants)
+      if (variant.hiveSystems.length === 0)
+        variant.hiveSystems = wanted.get(variant.sku) ?? [];
+  });
+  console.log(`Product ${product.slug} now names its hive systems`);
+  return true;
 }
 
 for (const product of products) {
   const existing = await api(`/products/${product.slug}?locale=ru`);
   if (existing.status === 200) {
+    const fitted = await fitHives(existing.data, product);
     if (existing.data.images.length === 0)
       await attachPicture(existing.data.id, product);
-    else console.log(`Product ${product.slug} already exists`);
+    else if (!fitted) console.log(`Product ${product.slug} already exists`);
     continue;
   }
   const category = categories.find((item) => item.slug === product.category);
@@ -184,13 +219,16 @@ for (const product of products) {
       categoryIds: [categoryIds.get(product.category)],
       mediaIds: media ? [media] : [],
       translations: { ru: product.ru, ro: product.ro },
-      variants: product.variants.map(({ sku, name, priceMinor }) => ({
-        sku,
-        name,
-        priceMinor,
-        active: true,
-        attributes: {},
-      })),
+      variants: product.variants.map(
+        ({ sku, name, priceMinor, hiveSystems = [] }) => ({
+          sku,
+          name,
+          priceMinor,
+          active: true,
+          attributes: {},
+          hiveSystems,
+        }),
+      ),
     },
   });
   for (const variant of product.variants) {

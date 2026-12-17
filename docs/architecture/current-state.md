@@ -65,8 +65,14 @@ is cancelled is refunded, and staff confirm an online order only after it is
 paid. The flow and the provider seam are described in
 [ADR 0013](../adr/0013-online-payment.md).
 
-What does not exist yet: a real acquiring bank behind the payment and
-delivery-service adapters.
+Hive compatibility is added by migration `0017_hive_systems.sql`: variants name
+the hive systems they are made for (Dadant, Langstroth–Root, horizontal), the
+catalog filters by system and keeps products made for no particular system, the
+product page explains which systems fit and why, and the admin editor sets the
+systems per variant. See [ADR 0014](../adr/0014-hive-compatibility.md).
+
+What does not exist yet: a real acquiring bank behind the payment,
+delivery-service adapters and the budget-aware apiary configurator.
 
 The local Windows environment has Node.js and can run frontend and PGlite SQL
 checks. Docker, CMake and a C++ compiler are not installed, and the user

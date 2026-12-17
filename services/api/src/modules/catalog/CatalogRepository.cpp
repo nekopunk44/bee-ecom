@@ -10,6 +10,7 @@ Json::Value Repository::list(const Filter& f,bool admin) const {
     // ignore the chosen category, the price histogram ignores the price range), so the
     // shopper sees what another choice would give. The histogram has 24 buckets on a
     // logarithmic scale between the cheapest and the dearest product.
+    // The hive system ($13) narrows the base set like the search does, so every facet respects it.
     // The administration list instead filters by status and adds each product's stock,
     // in total and per warehouse, so the list shows what is left without another request.
     const auto rows=db_->execSqlSync(R"SQL(
@@ -20,7 +21,7 @@ Json::Value Repository::list(const Filter& f,bool admin) const {
           v.price_minor BETWEEN $6::bigint AND $7::bigint AS in_price
         FROM products p JOIN product_translations t ON t.product_id=p.id AND t.locale=$1
         JOIN product_variants v ON v.product_id=p.id AND ($2::boolean OR v.active)
-        WHERE ($2::boolean OR p.status='active') AND (NOT $2::boolean OR $12='' OR p.status=$12)
+        WHERE ($2::boolean OR p.status='active') AND (NOT $2::boolean OR $12='' OR p.status=$12) AND product_fits_hive(p.id,$13)
           AND ($3='' OR to_tsvector('simple',t.name||' '||t.description) @@ plainto_tsquery('simple',$3) OR t.name ILIKE '%'||replace(replace(replace($3,'\','\\'),'%','\%'),'_','\_')||'%')
       ), filtered AS (
         SELECT id,created_at,name,min(price_minor) AS price FROM variants
@@ -56,7 +57,7 @@ Json::Value Repository::list(const Filter& f,bool admin) const {
               FROM prices GROUP BY 1) counted ON counted.slot=bucket))
             FROM (SELECT min(price) AS low,max(price) AS high FROM prices) bounds WHERE high IS NOT NULL)
         )) END)::text AS document
-    )SQL", f.locale,admin,f.query,f.category,f.brand,f.minPrice,f.maxPrice,f.sort,f.limit,(f.page-1)*f.limit,f.page,f.status);
+    )SQL", f.locale,admin,f.query,f.category,f.brand,f.minPrice,f.maxPrice,f.sort,f.limit,(f.page-1)*f.limit,f.page,f.status,f.hive);
     return decode(rows[0]["document"].as<std::string>());
 }
 Json::Value Repository::find(const std::string& key,bool admin) const {
@@ -69,7 +70,9 @@ Json::Value Repository::metadata(const std::string& locale) const {
       SELECT jsonb_build_object(
         'categories',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'slug',c.slug,'name',t.name) ORDER BY t.name) FROM categories c JOIN category_translations t ON t.category_id=c.id AND t.locale=$1),'[]'),
         'brands',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'slug',slug,'name',name) ORDER BY name) FROM brands),'[]'),
-        'attributes',COALESCE((SELECT jsonb_agg(jsonb_build_object('code',code,'name',CASE WHEN $1='ro' THEN name_ro ELSE name_ru END,'unit',unit) ORDER BY code) FROM product_attributes),'[]')
+        'attributes',COALESCE((SELECT jsonb_agg(jsonb_build_object('code',code,'name',CASE WHEN $1='ro' THEN name_ro ELSE name_ru END,'unit',unit) ORDER BY code) FROM product_attributes),'[]'),
+        'hiveSystems',COALESCE((SELECT jsonb_agg(jsonb_build_object('code',code,'name',CASE WHEN $1='ro' THEN name_ro ELSE name_ru END,
+          'frameWidthMm',frame_width_mm,'frameHeightMm',frame_height_mm,'superFrameHeightMm',super_frame_height_mm) ORDER BY position) FROM hive_systems),'[]')
       )::text AS document
     )SQL",locale);
     return decode(rows[0]["document"].as<std::string>());

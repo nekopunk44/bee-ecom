@@ -30,19 +30,19 @@ export const messages = {
       list: [
         {
           name: 'Дадан',
-          query: 'Дадан',
+          hive: 'dadant',
           lines: ['Корпус 435×300', 'Магазин 435×145'],
           model: true,
         },
         {
           name: 'Рута',
-          query: 'Рута',
+          hive: 'langstroth',
           lines: ['Корпус 435×230', 'Магазин 435×145'],
           model: false,
         },
         {
           name: 'Лежак',
-          query: 'Лежак',
+          hive: 'horizontal',
           lines: ['20–24 рамки 435×300', 'Без магазинов'],
           model: false,
         },
@@ -113,19 +113,19 @@ export const messages = {
       list: [
         {
           name: 'Dadant',
-          query: 'Dadant',
+          hive: 'dadant',
           lines: ['Corp 435×300', 'Magazin 435×145'],
           model: true,
         },
         {
           name: 'Langstroth',
-          query: 'Langstroth',
+          hive: 'langstroth',
           lines: ['Corp 435×230', 'Magazin 435×145'],
           model: false,
         },
         {
           name: 'Stup orizontal',
-          query: 'Stup orizontal',
+          hive: 'horizontal',
           lines: ['20–24 rame 435×300', 'Fără magazine'],
           model: false,
         },
