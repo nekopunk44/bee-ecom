@@ -552,8 +552,21 @@ const saved = parseFavorites(
       margin-top: var(--space-sm);
       font-size: 1rem;
     }
+    /* Две карточки в ряд на телефоне: «от» уходит над ценой, а если цена всё равно
+         длиннее карточки, кнопка переносится под неё, а не вылезает за край экрана. */
+    .buy {
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 0.35rem 0.25rem;
+    }
     .price {
-      font-size: 1.125rem;
+      min-width: 0;
+      font-size: 1rem;
+    }
+    .price span {
+      display: block;
+      margin: 0;
+      line-height: 1.2;
     }
     .favorite {
       top: 0.4rem;
@@ -562,8 +575,9 @@ const saved = parseFavorites(
       height: 2.25rem;
     }
     .to-cart {
-      width: 2.5rem;
-      height: 2.5rem;
+      width: 2.375rem;
+      height: 2.375rem;
+      margin-left: auto;
     }
   }
   /* Акция: старая цена мелко под новой, скидка медовой плашкой в углу фото. */

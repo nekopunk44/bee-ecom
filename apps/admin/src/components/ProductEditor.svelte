@@ -1634,6 +1634,33 @@
     .side {
       max-width: none;
     }
+    /* Длинное название переносится на вторую строку, а не обрезается многоточием. */
+    h1 {
+      display: -webkit-box;
+      font-size: 1.3rem;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    /* Превью карточки на телефоне строкой: фото слева, название и цена справа,
+       чтобы оно не занимало весь экран над формой. */
+    .preview {
+      flex-basis: 100%;
+      min-width: 0;
+    }
+    .preview article {
+      display: grid;
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+      min-height: 5.5rem;
+    }
+    .preview img,
+    .no-photo {
+      height: 100%;
+      aspect-ratio: auto;
+    }
+    .preview-body {
+      align-content: center;
+    }
     .card {
       padding: 1rem;
     }
