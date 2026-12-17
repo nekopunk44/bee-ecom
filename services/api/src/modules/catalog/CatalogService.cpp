@@ -64,6 +64,15 @@ void validateDraft(const Json::Value& draft) {
         active = active || variant["active"].asBool();
         if (!variant["attributes"].isObject() || variant["attributes"].size()>30) throw Error(422,"VALIDATION_FAILED","Invalid attributes");
         for (const auto& key: variant["attributes"].getMemberNames()) text(variant["attributes"],key.c_str(),1,300);
+        // Without the list a variant fits any hive; the database rejects an unknown system.
+        if (variant.isMember("hiveSystems")) {
+            static const std::regex system("^[a-z][a-z0-9_]{1,31}$");
+            const auto& systems=variant["hiveSystems"];
+            std::set<std::string> unique;
+            if (!systems.isArray() || systems.size()>10) throw Error(422,"VALIDATION_FAILED","Invalid hive systems");
+            for (const auto& value: systems) if (!value.isString() || !std::regex_match(value.asString(),system) || !unique.insert(value.asString()).second)
+                throw Error(422,"VALIDATION_FAILED","Invalid or duplicate hive system");
+        }
     }
     if (status=="active" && !active) throw Error(422,"VALIDATION_FAILED","An active product needs an active variant");
 }
@@ -73,6 +82,9 @@ Filter parseFilter(const drogon::HttpRequestPtr& req) {
     if(f.locale!="ru" && f.locale!="ro") throw Error(400,"INVALID_FILTER","Unsupported locale");
     f.query=req->getParameter("q"); f.category=req->getParameter("category"); f.brand=req->getParameter("brand");
     if(f.query.size()>200 || (!f.category.empty() && !uuid(f.category)) || (!f.brand.empty() && !uuid(f.brand))) throw Error(400,"INVALID_FILTER","Invalid search filter");
+    static const std::regex hive("^[a-z][a-z0-9_]{1,31}$");
+    f.hive=req->getParameter("hive");
+    if(!f.hive.empty() && !std::regex_match(f.hive,hive)) throw Error(400,"INVALID_FILTER","Invalid hive system");
     if(!req->getParameter("sort").empty()) f.sort=req->getParameter("sort");
     if(f.sort!="newest" && f.sort!="price_asc" && f.sort!="price_desc" && f.sort!="name") throw Error(400,"INVALID_FILTER","Invalid sorting");
     f.status=req->getParameter("status");

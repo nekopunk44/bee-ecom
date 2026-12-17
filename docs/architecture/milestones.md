@@ -15,11 +15,13 @@
    audited/idempotent adjustments, warehouse management UI/API, availability,
    and database reservation/release/expiry primitives with a worker are
    implemented, as are customer accounts and the cart (API and storefront UI).
-   Checkout, order history and cancellation (API and storefront UI) are implemented; staff order management (admin «Заказы» tab with list, detail and status transitions) is implemented; payment and delivery adapters remain. Acceptance requires concurrent buyers
+   Checkout, order history and cancellation (API and storefront UI) are implemented; staff order management (admin «Заказы» tab with list, detail and status transitions) is implemented; online payment works end to end through a test provider (ADR 0013); a real acquirer and delivery adapters remain. Acceptance requires concurrent buyers
    against real PostgreSQL and idempotent end-to-end checkout; both run in the CI
    stack checks (`check-catalog.mjs`, `check-concurrency.mjs`).
-4. **Distinctive features:** compatibility, budget-aware apiary configurator,
-   explainable recommendations, favorites, comparison and warehouse views.
+4. **Distinctive features (in progress):** compatibility with hive systems is
+   implemented (ADR 0014) and favorites exist in the storefront; the budget-aware
+   apiary configurator, explainable recommendations, comparison and warehouse
+   views remain.
 5. **Hardening:** rate limits, 2FA, audit coverage, Prometheus/Grafana, real-user
    performance budgets, E2E commerce tests, recovery drill, staging/CD workflow
    and deployment approval. No production launch before this acceptance gate.

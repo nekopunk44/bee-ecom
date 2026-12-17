@@ -6,7 +6,8 @@
 namespace bee::catalog {
 struct Filter {
     // status narrows the administration list only; the public list always shows active products.
-    std::string locale="ru", query, category, brand, sort="newest", status;
+    // hive keeps the products that fit this hive system (ADR 0014); empty means any.
+    std::string locale="ru", query, category, brand, sort="newest", status, hive;
     int page=1, limit=12;
     long long minPrice=0, maxPrice=100000000;
 };

@@ -5,6 +5,7 @@ import StoreFooter from '../../../components/StoreFooter.astro';
 import ProductCard from '../../../components/ProductCard.astro';
 import CombField from '../../../components/CombField.astro';
 import CategoryIcon from '../../../components/CategoryIcon.astro';
+import HiveIcon from '../../../components/HiveIcon.astro';
 import FilterIcon from '../../../components/FilterIcon.astro';
 import PriceFilter from '../../../components/PriceFilter.astro';
 import { isLocale } from '../../../i18n';
@@ -20,6 +21,8 @@ const rawSort = params.get('sort') ?? 'newest';
 const sort = sortValues.find((value) => value === rawSort) ?? 'newest';
 const page = Math.max(1, Math.min(10000, Number(params.get('page')) || 1));
 // Цена в адресе может прийти с пробелами («1 000») или с границами наоборот.
+// Система улья: код из справочника, иначе API ответит 400 и страница покажет ошибку.
+const hive = params.get('hive') ?? '';
 let minPrice = priceParam(params.get('min'));
 let maxPrice = priceParam(params.get('max'));
 if (minPrice && maxPrice && Number(minPrice) > Number(maxPrice))
@@ -37,6 +40,7 @@ try {
           q: params.get('q') ?? '',
           category: params.get('category') ?? '',
           brand: params.get('brand') ?? '',
+          ...(hive ? { hive } : {}),
           sort,
           page,
           limit: 12,
@@ -68,7 +72,7 @@ const pageLink = (value: number) => {
 const pages = Math.max(1, Math.ceil((data?.total ?? 0) / 12));
 // На телефоне фильтры свёрнуты, но открыты сразу, если покупатель уже что-то выбрал.
 const refined =
-  ['category', 'brand', 'min', 'max'].some((key) => params.get(key)) ||
+  ['hive', 'category', 'brand', 'min', 'max'].some((key) => params.get(key)) ||
   sort !== 'newest';
 /** Та же выдача с другими параметрами; номер страницы сбрасывается на первую. */
 const link = (changes: Record<string, string | null>) => {
@@ -96,12 +100,16 @@ const currentCategory = metadata?.categories.find(
   (c) => c.id === params.get('category'),
 );
 const currentBrand = metadata?.brands.find((b) => b.id === params.get('brand'));
+// Сервер старше ADR 0014 систем ульев не присылает: тогда фильтра нет.
+const hiveSystems = metadata?.hiveSystems ?? [];
+const currentHive = hiveSystems.find((s) => s.code === hive);
 // Выбранные фильтры чипами над товарами: каждый убирается своей ссылкой.
 const chips = [
   params.get('q') && {
     label: quote(params.get('q') ?? ''),
     href: link({ q: null }),
   },
+  currentHive && { label: currentHive.name, href: link({ hive: null }) },
   currentCategory && {
     label: currentCategory.name,
     href: link({ category: null }),
@@ -172,6 +180,38 @@ const countOf = (id: string) => (facets ? (counts.get(id) ?? 0) : undefined);
           </label>
         </div>
         <div class="filters-panel">
+          {hiveSystems.length > 0 && (
+            <fieldset class="group">
+              <legend>{t.hive}</legend>
+              <div class="options">
+                {hiveSystems.map((s) => (
+                  <label class="option">
+                    <input
+                      class="visually-hidden"
+                      type="radio"
+                      name="hive"
+                      value={s.code}
+                      checked={hive === s.code}
+                    />
+                    <span class="cell">
+                      <HiveIcon
+                        frameWidthMm={s.frameWidthMm}
+                        frameHeightMm={s.frameHeightMm}
+                        superFrameHeightMm={s.superFrameHeightMm}
+                      />
+                    </span>
+                    <span class="name">
+                      {s.name}
+                      <small>
+                        {t.frame} {s.frameWidthMm}×{s.frameHeightMm}
+                      </small>
+                    </span>
+                    <FilterIcon name="clear" />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <fieldset class="group">
             <legend>{t.category}</legend>
             <div class="options">
@@ -430,7 +470,7 @@ const countOf = (id: string) => (facets ? (counts.get(id) ?? 0) : undefined);
       const value = (key: string) => String(fields.get(key) ?? '').trim();
       const lei = (key: string) => value(key).replace(/\D/g, '');
       const query = new URLSearchParams({ locale, limit: '1' });
-      for (const key of ['q', 'category', 'brand'])
+      for (const key of ['q', 'hive', 'category', 'brand'])
         if (value(key)) query.set(key, value(key));
       if (lei('min')) query.set('minPrice', String(Number(lei('min')) * 100));
       if (lei('max')) query.set('maxPrice', String(Number(lei('max')) * 100));
@@ -697,6 +737,16 @@ const countOf = (id: string) => (facets ? (counts.get(id) ?? 0) : undefined);
   .option .name {
     flex: 1;
     min-width: 0;
+  }
+  /* Под системой улья мелко её рамка. */
+  .option small {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .option:has(input:checked) small {
+    color: var(--color-night-muted);
   }
   .option:hover {
     background: var(--color-paper);

@@ -500,6 +500,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{orderId}/payment/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay or refuse on the stand-in bank page */
+        post: operations["payOrderTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/payment/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try again after a refused payment, while the order waits */
+        post: operations["retryOrderPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/loyalty/sales": {
         parameters: {
             query?: never;
@@ -856,7 +890,7 @@ export interface paths {
         put?: never;
         /**
          * Move an order to its next status
-         * @description `from` must be the status the operator saw; a changed order returns 409 ORDER_STATUS_CHANGED. Repeating a step that already happened returns the order unchanged.
+         * @description `from` must be the status the operator saw; a changed order returns 409 ORDER_STATUS_CHANGED. Repeating a step that already happened returns the order unchanged. An online order is confirmed only after it is paid (409 PAYMENT_NOT_PAID); it can still be cancelled.
          */
         post: operations["changeOrderStatus"];
         delete?: never;
@@ -1173,6 +1207,11 @@ export interface components {
             address?: string;
             postalCode?: string;
             comment?: string;
+            /**
+             * @default on_delivery
+             * @enum {string}
+             */
+            paymentMethod: "on_delivery" | "online";
         };
         Checkout: {
             cart: components["schemas"]["CustomerCart"];
@@ -1191,6 +1230,8 @@ export interface components {
             } | null;
             bonus: components["schemas"]["CustomerBonus"];
             courierPriceMinor: number | null;
+            /** @description The shop takes online payment */
+            onlinePayment: boolean;
             warehouses: {
                 /** Format: uuid */
                 id: string;
@@ -1244,7 +1285,8 @@ export interface components {
             /** @enum {string} */
             currency: "MDL";
             /** @enum {string} */
-            paymentMethod: "on_delivery";
+            paymentMethod: "on_delivery" | "online";
+            payment: components["schemas"]["Payment"];
             trackingNumber: string | null;
             items: components["schemas"]["OrderItem"][];
             history: {
@@ -1255,7 +1297,39 @@ export interface components {
             }[];
             replayed?: boolean;
         };
+        /** @description The online payment of an order, or null when it is paid on delivery */
+        Payment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description test is a stand-in bank page for checking the flow
+             * @enum {string}
+             */
+            provider: "test";
+            /** @enum {string} */
+            status: "pending" | "paid" | "failed" | "expired" | "refunded";
+            amountMinor: number;
+            /** @enum {string} */
+            currency: "MDL";
+            /** @description The delivery price was known and is inside the amount */
+            coversDelivery: boolean;
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description An order still unpaid by then is cancelled
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            refundedAt: string | null;
+        } | null;
         OrderSummary: {
+            /**
+             * @description Null when the order is paid on delivery
+             * @enum {string|null}
+             */
+            paymentStatus: "pending" | "paid" | "failed" | "expired" | "refunded" | null;
             /** Format: uuid */
             id: string;
             number: string;
@@ -1275,6 +1349,11 @@ export interface components {
             quantity: number;
         };
         AdminOrderSummary: {
+            /**
+             * @description Null when the order is paid on delivery
+             * @enum {string|null}
+             */
+            paymentStatus: "pending" | "paid" | "failed" | "expired" | "refunded" | null;
             /** Format: uuid */
             id: string;
             number: string;
@@ -1340,6 +1419,8 @@ export interface components {
                 /** @enum {string} */
                 currency: "MDL";
                 sale?: components["schemas"]["VariantSale"];
+                /** @description Codes in the order of the hive systems */
+                hiveSystems: string[];
             })[];
             images: components["schemas"]["Image"][];
             stock?: components["schemas"]["ProductStock"];
@@ -1366,6 +1447,7 @@ export interface components {
                 name: string;
                 unit: string;
             }[];
+            hiveSystems: components["schemas"]["HiveSystem"][];
         };
         ProductPage: {
             items: components["schemas"]["Product"][];
@@ -1436,6 +1518,8 @@ export interface components {
             attributes: {
                 [key: string]: string;
             };
+            /** @description Hive systems this variant is made for (ADR 0014). Empty or missing: it fits any hive */
+            hiveSystems?: string[];
         };
         /** @description The running sale on this variant, or null */
         VariantSale: {
@@ -1474,6 +1558,15 @@ export interface components {
             id: string;
             slug: string;
             name: string;
+        };
+        HiveSystem: {
+            code: string;
+            name: string;
+            frameWidthMm: number;
+            /** @description The brood frame */
+            frameHeightMm: number;
+            /** @description The honey super frame; null when the hive has no supers */
+            superFrameHeightMm: number | null;
         };
         ReferenceDraft: {
             slug?: string;
@@ -1519,6 +1612,8 @@ export interface operations {
                 q?: string;
                 category?: string;
                 brand?: string;
+                /** @description Only products that fit this hive system; products made for no particular system fit any hive */
+                hive?: string;
                 sort?: "newest" | "price_asc" | "price_desc" | "name";
                 page?: number;
                 limit?: number;
@@ -2525,6 +2620,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPromo"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    payOrderTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    outcome: "paid" | "failed";
+                };
+            };
+        };
+        responses: {
+            /** @description The order with its payment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            default: components["responses"]["ApiError"];
+        };
+    };
+    retryOrderPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order with its payment waiting again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
                 };
             };
             default: components["responses"]["ApiError"];

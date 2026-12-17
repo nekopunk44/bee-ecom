@@ -4,8 +4,8 @@ The repository contains the foundation, catalog, and commerce increments for
 inventory, cart, and orders. The public storefront and admin catalog are usable;
 the admin also supports warehouse setup and audited, idempotent stock
 adjustments. The storefront supports customer registration, login and logout
-with server-side sessions, a persistent cart, checkout with payment on delivery,
-the order history and cancellation of a new order.
+with server-side sessions, a persistent cart, checkout with payment on delivery
+or online, the order history and cancellation of a new order.
 
 The inventory increment is migration `0004_inventory.sql`. It adds warehouse
 balances, an append-only movement history, inventory permissions, the atomic
@@ -58,7 +58,21 @@ three.js, which loads as a separate file only when the browser is idle. Without
 JavaScript, with reduced motion, with data saving or without WebGL the page shows
 the still hero picture and the same text as ordinary sections.
 
-What does not exist yet: online payment and delivery-service adapters.
+Online payment is added by migration `0016_payments.sql`: the customer chooses
+it at checkout and pays on the shop's test bank page; a refused payment can be
+repeated, an order unpaid in time is cancelled by the worker, a paid order that
+is cancelled is refunded, and staff confirm an online order only after it is
+paid. The flow and the provider seam are described in
+[ADR 0013](../adr/0013-online-payment.md).
+
+Hive compatibility is added by migration `0017_hive_systems.sql`: variants name
+the hive systems they are made for (Dadant, Langstroth–Root, horizontal), the
+catalog filters by system and keeps products made for no particular system, the
+product page explains which systems fit and why, and the admin editor sets the
+systems per variant. See [ADR 0014](../adr/0014-hive-compatibility.md).
+
+What does not exist yet: a real acquiring bank behind the payment,
+delivery-service adapters and the budget-aware apiary configurator.
 
 The local Windows environment has Node.js and can run frontend and PGlite SQL
 checks. Docker, CMake and a C++ compiler are not installed, and the user
@@ -66,5 +80,6 @@ declined Linux/WSL/Docker installation. Native API builds and real PostgreSQL
 concurrency/container checks must therefore run in CI or another equipped
 host. A successful SQL migration test is not a substitute for those checks.
 
-Next work: payment and delivery adapters. Do not present those flows as implemented until their API, frontend
+Next work: delivery adapters and a real payment provider once the shop has
+a contract. Do not present those flows as implemented until their API, frontend
 and integration acceptance checks pass.

@@ -32,6 +32,7 @@ export function draftOf(product: Product): Draft {
     variants: product.variants.map(({ currency: _, ...variant }) => ({
       ...variant,
       attributes: { ...variant.attributes },
+      hiveSystems: [...(variant.hiveSystems ?? [])],
     })),
   };
 }
@@ -83,6 +84,8 @@ export function errorText(code?: string) {
       return 'Заказ уже изменил другой сотрудник. Показано актуальное состояние — проверьте его перед следующим шагом.';
     case 'INVALID_TRANSITION':
       return 'Этот шаг недоступен для текущего статуса заказа.';
+    case 'PAYMENT_NOT_PAID':
+      return 'Покупатель ещё не оплатил заказ онлайн. Подтвердить его можно после оплаты.';
     case 'INVALID_DELIVERY_PRICE':
       return 'Цену доставки указывают при подтверждении заказа курьером или почтой.';
     case 'INVALID_TRACKING_NUMBER':

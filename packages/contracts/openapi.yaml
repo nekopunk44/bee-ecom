@@ -720,6 +720,56 @@ paths:
               schema: { $ref: '#/components/schemas/AdminPromo' }
         default:
           $ref: '#/components/responses/ApiError'
+  /api/v1/orders/{orderId}/payment/test:
+    post:
+      operationId: payOrderTest
+      summary: Pay or refuse on the stand-in bank page
+      tags: [Orders]
+      security:
+        - CustomerSession: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [paid, failed] }
+      responses:
+        '200':
+          description: The order with its payment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        default:
+          $ref: '#/components/responses/ApiError'
+  /api/v1/orders/{orderId}/payment/retry:
+    post:
+      operationId: retryOrderPayment
+      summary: Try again after a refused payment, while the order waits
+      tags: [Orders]
+      security:
+        - CustomerSession: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The order with its payment waiting again
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        default:
+          $ref: '#/components/responses/ApiError'
   /api/v1/admin/loyalty/sales:
     get:
       operationId: listSales
@@ -1180,7 +1230,8 @@ paths:
       description: >
         `from` must be the status the operator saw; a changed order returns
         409 ORDER_STATUS_CHANGED. Repeating a step that already happened returns
-        the order unchanged.
+        the order unchanged. An online order is confirmed only after it is paid
+        (409 PAYMENT_NOT_PAID); it can still be cancelled.
       tags: [Orders]
       security:
         - AdminSession: []
@@ -1683,6 +1734,10 @@ components:
         comment:
           type: string
           maxLength: 500
+        paymentMethod:
+          type: string
+          enum: [on_delivery, online]
+          default: on_delivery
     Checkout:
       type: object
       additionalProperties: false
@@ -1695,6 +1750,7 @@ components:
           promo,
           bonus,
           courierPriceMinor,
+          onlinePayment,
           warehouses,
         ]
       properties:
@@ -1737,6 +1793,9 @@ components:
         courierPriceMinor:
           type: integer
           nullable: true
+        onlinePayment:
+          type: boolean
+          description: The shop takes online payment
         warehouses:
           type: array
           items:
@@ -1811,6 +1870,7 @@ components:
           totalMinor,
           currency,
           paymentMethod,
+          payment,
           trackingNumber,
           items,
           history,
@@ -1892,7 +1952,9 @@ components:
           enum: [MDL]
         paymentMethod:
           type: string
-          enum: [on_delivery]
+          enum: [on_delivery, online]
+        payment:
+          $ref: '#/components/schemas/Payment'
         trackingNumber:
           type: string
           nullable: true
@@ -1915,6 +1977,45 @@ components:
                 format: date-time
         replayed:
           type: boolean
+    Payment:
+      type: object
+      nullable: true
+      additionalProperties: false
+      description: The online payment of an order, or null when it is paid on delivery
+      required:
+        [
+          id,
+          provider,
+          status,
+          amountMinor,
+          currency,
+          coversDelivery,
+          attempts,
+          expiresAt,
+          paidAt,
+          refundedAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        provider:
+          type: string
+          enum: [test]
+          description: test is a stand-in bank page for checking the flow
+        status:
+          type: string
+          enum: [pending, paid, failed, expired, refunded]
+        amountMinor: { type: integer, minimum: 0 }
+        currency: { type: string, enum: [MDL] }
+        coversDelivery:
+          type: boolean
+          description: The delivery price was known and is inside the amount
+        attempts: { type: integer, minimum: 1 }
+        expiresAt:
+          type: string
+          format: date-time
+          description: An order still unpaid by then is cancelled
+        paidAt: { type: string, format: date-time, nullable: true }
+        refundedAt: { type: string, format: date-time, nullable: true }
     OrderSummary:
       type: object
       additionalProperties: false
@@ -1923,6 +2024,7 @@ components:
           id,
           number,
           status,
+          paymentStatus,
           createdAt,
           deliveryMethod,
           itemsTotalMinor,
@@ -1933,6 +2035,11 @@ components:
           quantity,
         ]
       properties:
+        paymentStatus:
+          type: string
+          nullable: true
+          enum: [pending, paid, failed, expired, refunded, null]
+          description: Null when the order is paid on delivery
         id:
           type: string
           format: uuid
@@ -1974,6 +2081,7 @@ components:
           id,
           number,
           status,
+          paymentStatus,
           createdAt,
           deliveryMethod,
           recipientName,
@@ -1986,6 +2094,11 @@ components:
           quantity,
         ]
       properties:
+        paymentStatus:
+          type: string
+          nullable: true
+          enum: [pending, paid, failed, expired, refunded, null]
+          description: Null when the order is paid on delivery
         id:
           type: string
           format: uuid

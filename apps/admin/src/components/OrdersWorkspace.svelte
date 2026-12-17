@@ -12,6 +12,7 @@
   type Summary = components['schemas']['AdminOrderSummary'];
   type Order = components['schemas']['Order'];
   type Status = Order['status'];
+  type Payment = NonNullable<Order['payment']>;
   type Change = components['schemas']['OrderStatusChange'];
   type Tab = '' | 'new' | 'active' | 'closed';
   let {
@@ -61,6 +62,13 @@
   });
   const lei = (minor: number) => `${money.format(minor / 100)} L`;
   const short = (minor: number) => `${whole.format(minor / 100)} L`;
+  const paymentNote: Record<Payment['status'], string> = {
+    pending: 'ждёт онлайн-оплаты',
+    paid: 'оплачен онлайн',
+    failed: 'онлайн-оплата не прошла',
+    expired: 'онлайн-оплата не поступила',
+    refunded: 'онлайн-оплата возвращена',
+  };
 
   let orders = $state<Summary[]>([]);
   let fresh = $state(0);
@@ -248,6 +256,13 @@
       ? 'Выдан'
       : statusLabel[status];
 
+  // Онлайн-заказ подтверждают только после оплаты, отменить его можно и раньше.
+  const unpaid = $derived(
+    order?.status === 'new' &&
+      (order.payment?.status === 'pending' ||
+        order.payment?.status === 'failed'),
+  );
+
   type Task = { kind: 'todo' | 'done' | 'info'; text: string };
   /** Что сделать на текущем шаге: заголовок, список дел и кнопка перехода. */
   const next = $derived.by(() => {
@@ -260,17 +275,50 @@
       kind: 'todo',
       text: `${line.name}, ${line.variantName}, ${line.quantity} шт`,
     }));
-    const sum = lei(
+    const total =
       o.totalMinor ??
-        o.itemsTotalMinor - o.discountMinor - o.bonusMinor - o.promoMinor,
-    );
+      o.itemsTotalMinor - o.discountMinor - o.bonusMinor - o.promoMinor;
+    const p = o.payment;
+    const online: Task[] =
+      p?.status === 'paid'
+        ? [{ kind: 'done', text: `Оплачено онлайн ${lei(p.amountMinor)}` }]
+        : [];
+    // Что покупатель платит при получении: всё, ничего или только доставку.
+    const due = !p
+      ? total
+      : p.status === 'paid' && !p.coversDelivery
+        ? (o.deliveryPriceMinor ?? 0)
+        : 0;
+    const dueText = p ? `за доставку ${lei(due)}` : lei(due);
     switch (o.status) {
       case 'new':
+        if (p && unpaid) {
+          const until = time.format(new Date(p.expiresAt));
+          return {
+            title: 'Дождитесь оплаты',
+            action: 'Подтвердить',
+            to: 'confirmed' as const,
+            tasks: [
+              {
+                kind: 'info',
+                text:
+                  p.status === 'failed'
+                    ? `Оплата не прошла, покупатель может повторить до ${until}`
+                    : `Покупатель платит онлайн ${lei(p.amountMinor)} до ${until}`,
+              },
+              {
+                kind: 'info',
+                text: 'Если не оплатит вовремя, заказ отменится сам',
+              },
+            ] as Task[],
+          };
+        }
         return {
           title: 'Подтвердите заказ',
           action: 'Подтвердить',
           to: 'confirmed' as const,
           tasks: [
+            ...online,
             { kind: 'todo', text: `Позвонить покупателю: ${o.phone}` },
             ...(o.comment
               ? [{ kind: 'todo', text: `Учесть пожелание: «${o.comment}»` }]
@@ -302,7 +350,9 @@
                 ...(o.warehouse
                   ? [{ kind: 'info', text: `Склад: ${o.warehouse.name}` }]
                   : []),
-                { kind: 'todo', text: `Получить оплату ${sum}` },
+                ...(due > 0
+                  ? [{ kind: 'todo', text: `Получить оплату ${dueText}` }]
+                  : online),
               ] as Task[],
             }
           : {
@@ -326,14 +376,20 @@
             };
       case 'shipped':
         return {
-          title: 'Дождитесь оплаты',
+          title: due > 0 ? 'Дождитесь оплаты' : 'Дождитесь получения',
           action: 'Завершить',
           to: 'completed' as const,
           tasks: [
             ...(o.trackingNumber
               ? [{ kind: 'info', text: `Трек-номер: ${o.trackingNumber}` }]
               : []),
-            { kind: 'todo', text: `Покупатель оплатил ${sum} при получении` },
+            ...online,
+            due > 0
+              ? {
+                  kind: 'todo',
+                  text: `Покупатель оплатил ${dueText} при получении`,
+                }
+              : { kind: 'todo', text: 'Покупатель получил заказ' },
           ] as Task[],
         };
       case 'completed':
@@ -341,7 +397,12 @@
           title: 'Заказ выполнен',
           action: '',
           to: null,
-          tasks: [{ kind: 'done', text: `Оплата ${sum} получена` }] as Task[],
+          tasks: [
+            ...online,
+            ...(due > 0
+              ? [{ kind: 'done', text: `Оплата ${dueText} получена` }]
+              : []),
+          ] as Task[],
         };
       default:
         return {
@@ -353,6 +414,16 @@
               kind: 'info',
               text: 'Отложенный товар вернулся в свободный остаток',
             },
+            ...(p?.status === 'refunded'
+              ? [
+                  {
+                    kind: 'info',
+                    text: `Оплата ${lei(p.amountMinor)} возвращена покупателю`,
+                  },
+                ]
+              : p?.status === 'expired'
+                ? [{ kind: 'info', text: 'Онлайн-оплата не поступила' }]
+                : []),
           ] as Task[],
         };
     }
@@ -458,7 +529,11 @@
                 <span class="line"
                   ><strong>{item.number}</strong><small
                     >{time.format(new Date(item.createdAt))}</small
-                  ></span
+                  >{#if item.paymentStatus === 'paid'}<small class="online"
+                      >оплачен онлайн</small
+                    >{:else if item.status === 'new' && (item.paymentStatus === 'pending' || item.paymentStatus === 'failed')}<small
+                      class="online">ждёт оплаты</small
+                    >{/if}</span
                 >
                 <span class="name"
                   >{item.recipientName}, {methodLabel[
@@ -513,7 +588,9 @@
           <span
             >Оформлен {dayLabel(order.createdAt).toLowerCase()} в {time.format(
               new Date(order.createdAt),
-            )}, оплата при получении</span
+            )}, {order.payment
+              ? paymentNote[order.payment.status]
+              : 'оплата при получении'}</span
           >
         </div>
         <span class="pill big {order.status}">{statusLabel[order.status]}</span>
@@ -586,7 +663,7 @@
                   </li>
                 {/each}
               </ul>
-              {#if canManage && order.status === 'new' && order.deliveryMethod !== 'pickup'}
+              {#if canManage && order.status === 'new' && !unpaid && order.deliveryMethod !== 'pickup'}
                 <label class="dark-field"
                   >Цена доставки, леев<input
                     bind:value={price}
@@ -610,15 +687,20 @@
               <button
                 class="advance"
                 type="button"
-                disabled={busy}
+                disabled={busy || unpaid}
                 onclick={() => next.to && move(next.to)}
                 >{next.action}<Icon name="next" size={18} /></button
               >
+              {#if unpaid}<p class="wait">
+                  Подтвердить можно после оплаты
+                </p>{/if}
               {#if ['new', 'confirmed', 'ready'].includes(order.status)}
                 {#if confirmingCancel}
                   <p class="warning">
                     Отменить заказ? Отложенный товар вернётся в свободный
-                    остаток.
+                    остаток{order.payment?.status === 'paid'
+                      ? ', а деньги покупателю'
+                      : ''}.
                   </p>
                   <div class="cancel-row">
                     <button
@@ -952,6 +1034,10 @@
   .line small {
     color: var(--color-muted);
     font-size: 0.8125rem;
+  }
+  .line small.online {
+    color: #6b4b00;
+    font-weight: 700;
   }
   .name {
     overflow: hidden;
@@ -1308,6 +1394,13 @@
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;
+  }
+  .wait {
+    margin: 0;
+    color: var(--color-night-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
   }
   .warning {
     margin: 0;

@@ -60,6 +60,7 @@ const text = (name, description) => ({
 });
 
 // stock: units per warehouse code for each variant, in the order of `variants`.
+// hiveSystems: the hive systems a variant is made for (ADR 0014); none means any hive.
 export const products = [
   {
     slug: 'uley-dadan-12-ramok',
@@ -76,12 +77,14 @@ export const products = [
     variants: [
       {
         sku: 'HIVE-DAD12-RAW',
+        hiveSystems: ['dadant'],
         name: 'Без окраски',
         priceMinor: 245000,
         stock: { chisinau: 6, balti: 2 },
       },
       {
         sku: 'HIVE-DAD12-PNT',
+        hiveSystems: ['dadant'],
         name: 'Окрашенный',
         priceMinor: 279000,
         stock: { chisinau: 3 },
@@ -103,6 +106,7 @@ export const products = [
     variants: [
       {
         sku: 'HIVE-RUTA-BODY',
+        hiveSystems: ['langstroth'],
         name: 'Стандарт',
         priceMinor: 89000,
         stock: { chisinau: 12, balti: 4 },
@@ -124,6 +128,7 @@ export const products = [
     variants: [
       {
         sku: 'HIVE-LEZ20',
+        hiveSystems: ['horizontal'],
         name: 'Стандарт',
         priceMinor: 320000,
         stock: { chisinau: 2 },
@@ -145,6 +150,7 @@ export const products = [
     variants: [
       {
         sku: 'FRAME-DAD-10',
+        hiveSystems: ['dadant', 'horizontal'],
         name: '10 штук',
         priceMinor: 23000,
         stock: { chisinau: 40, balti: 15 },
@@ -166,12 +172,14 @@ export const products = [
     variants: [
       {
         sku: 'WAX-DAD-1KG',
+        hiveSystems: ['dadant', 'horizontal'],
         name: 'Дадан 410×260',
         priceMinor: 32000,
         stock: { chisinau: 25, balti: 10 },
       },
       {
         sku: 'WAX-RUTA-1KG',
+        hiveSystems: ['langstroth'],
         name: 'Рута 410×200',
         priceMinor: 32000,
         stock: { chisinau: 18 },
@@ -412,12 +420,14 @@ export const products = [
     variants: [
       {
         sku: 'FRAME-RUTA-230',
+        hiveSystems: ['langstroth'],
         name: '1 шт.',
         priceMinor: 2100,
         stock: { chisinau: 300, balti: 80 },
       },
       {
         sku: 'FRAME-RUTA-230-10',
+        hiveSystems: ['langstroth'],
         name: '10 шт.',
         priceMinor: 19500,
         stock: { chisinau: 40 },
@@ -439,6 +449,7 @@ export const products = [
     variants: [
       {
         sku: 'FRAME-SUP-145',
+        hiveSystems: ['dadant', 'langstroth'],
         name: '1 шт.',
         priceMinor: 1700,
         stock: { chisinau: 400, balti: 120 },
@@ -460,6 +471,7 @@ export const products = [
     variants: [
       {
         sku: 'SUPER-DAD12',
+        hiveSystems: ['dadant'],
         name: 'Без окраски',
         priceMinor: 64000,
         stock: { chisinau: 12, balti: 4 },
@@ -544,6 +556,7 @@ export const products = [
     variants: [
       {
         sku: 'FEEDER-FRAME-3L',
+        hiveSystems: ['dadant', 'horizontal'],
         name: '3 л',
         priceMinor: 16500,
         stock: { chisinau: 70, balti: 20 },

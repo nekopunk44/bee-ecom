@@ -13,6 +13,29 @@ export const metadata = {
   categories: [{ id: category, slug: 'hives', name: 'Ульи' }],
   brands: [{ id: brand, slug: 'apilemn', name: 'ApiLemn' }],
   attributes: [{ code: 'frames', name: 'Количество рамок', unit: 'шт.' }],
+  hiveSystems: [
+    {
+      code: 'dadant',
+      name: 'Дадан',
+      frameWidthMm: 435,
+      frameHeightMm: 300,
+      superFrameHeightMm: 145,
+    },
+    {
+      code: 'langstroth',
+      name: 'Рута',
+      frameWidthMm: 435,
+      frameHeightMm: 230,
+      superFrameHeightMm: 145,
+    },
+    {
+      code: 'horizontal',
+      name: 'Лежак',
+      frameWidthMm: 435,
+      frameHeightMm: 300,
+      superFrameHeightMm: null,
+    },
+  ],
 };
 export const product = {
   id: '22222222-2222-4222-8222-222222222222',
@@ -44,6 +67,7 @@ export const product = {
       currency: 'MDL',
       active: true,
       attributes: { frames: '10' },
+      hiveSystems: ['dadant'],
     },
   ],
   images: [
@@ -71,6 +95,7 @@ export const hive = {
       sku: 'LEZHAK-RAW',
       name: 'Без окраски',
       priceMinor: 300000,
+      hiveSystems: ['horizontal'],
     },
     {
       ...product.variants[0],
@@ -78,6 +103,7 @@ export const hive = {
       sku: 'LEZHAK-PNT',
       name: 'Окрашенный',
       priceMinor: 320000,
+      hiveSystems: ['horizontal'],
     },
   ],
   images: [],

@@ -19,6 +19,11 @@ int main() {
         invalid=draft; invalid["translations"].removeMember("ro"); reject(invalid);
         invalid=draft; invalid["slug"]="../unsafe"; reject(invalid);
         invalid=draft; invalid["translations"]["ru"]["name"]="   "; reject(invalid);
+        auto fitted=draft; fitted["variants"][0]["hiveSystems"].append("dadant"); fitted["variants"][0]["hiveSystems"].append("horizontal");
+        bee::catalog::validateDraft(fitted);
+        invalid=fitted; invalid["variants"][0]["hiveSystems"].append("dadant"); reject(invalid);
+        invalid=draft; invalid["variants"][0]["hiveSystems"]="dadant"; reject(invalid);
+        invalid=draft; invalid["variants"][0]["hiveSystems"].append("Dadant 435"); reject(invalid);
         std::cout << "Catalog validation boundary checks passed\n";
     } catch(const std::exception& error) {std::cerr << error.what() << '\n';return 1;}
 }

@@ -2,8 +2,8 @@
 
 ## Implemented
 
-Public API and Astro pages list, search and filter active products by category,
-brand and price; sorting and pagination happen in PostgreSQL. Product pages use
+Public API and Astro pages list, search and filter active products by hive
+system, category, brand and price (hive compatibility: ADR 0014); sorting and pagination happen in PostgreSQL. Product pages use
 RU/RO translations, stable slugs, variants, attributes, responsive images and
 Product/Offer structured data. Neither catalog nor product pages need browser JS.
 Indexing is opt-in (`ENABLE_INDEXING=true`); the dynamic sitemap splits products

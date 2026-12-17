@@ -168,6 +168,7 @@ const draft = {
       priceMinor: 12345,
       active: true,
       attributes: {},
+      hiveSystems: ['langstroth'],
     },
   ],
 };
@@ -199,6 +200,27 @@ const listed = await (
 assert.deepEqual(
   listed.items.map((item) => item.id),
   [created.id],
+);
+// The hive filter is one more text parameter of the same query (ADR 0014).
+assert.deepEqual(product.variants[0].hiveSystems, ['langstroth']);
+const fitting = async (hive) =>
+  (
+    await (
+      await request(
+        `/products?locale=ru&hive=${hive}&q=${encodeURIComponent(suffix)}`,
+        200,
+      )
+    ).json()
+  ).items.map((item) => item.id);
+assert.deepEqual(await fitting('langstroth'), [created.id]);
+assert.deepEqual(await fitting('dadant'), []);
+await request('/products?locale=ru&hive=Dadant%20435', 400);
+const hiveMetadata = await (
+  await request('/catalog/metadata?locale=ro', 200)
+).json();
+assert.deepEqual(
+  hiveMetadata.hiveSystems.map((system) => system.code),
+  ['dadant', 'langstroth', 'horizontal'],
 );
 const adminList = await (
   await request('/admin/products?locale=ru&page=1&limit=12', 200)

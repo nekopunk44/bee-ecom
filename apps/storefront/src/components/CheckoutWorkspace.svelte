@@ -51,6 +51,12 @@
       payment: 'Оплата',
       paymentNote:
         'При получении, наличными или картой. Онлайн-оплату пока не принимаем.',
+      paymentLabels: { on_delivery: 'При получении', online: 'Картой онлайн' },
+      paymentNotes: {
+        on_delivery: 'Наличными или картой курьеру, на складе или на почте.',
+        online:
+          'Сразу после оформления. Пока это тестовая оплата: деньги не списываются.',
+      },
       summary: 'Ваш заказ',
       items: 'Товары',
       sales: 'Акции',
@@ -87,6 +93,7 @@
         available < 1 ? 'Нет в наличии' : `Доступно только ${available}`,
       editCart: 'Изменить корзину',
       submit: 'Подтвердить заказ',
+      submitPay: 'Перейти к оплате',
       submitting: 'Оформляем…',
       errors: {
         INVALID_DELIVERY: 'Выберите способ получения.',
@@ -103,6 +110,8 @@
       placed:
         'Похоже, этот заказ уже оформлен. Проверьте список заказов, прежде чем оформлять ещё раз.',
       orders: 'Мои заказы',
+      paymentOff:
+        'Онлайн-оплата сейчас недоступна. Выберите оплату при получении.',
       forbidden: 'Запрос отклонён: источник не прошёл проверку безопасности.',
       network:
         'Нет ответа от сервера. Повторите отправку — заказ не задвоится.',
@@ -138,6 +147,12 @@
       payment: 'Plata',
       paymentNote:
         'La primire, numerar sau cu cardul. Plata online nu este disponibilă deocamdată.',
+      paymentLabels: { on_delivery: 'La primire', online: 'Cu cardul online' },
+      paymentNotes: {
+        on_delivery: 'Numerar sau card curierului, la depozit sau la poștă.',
+        online:
+          'Imediat după plasare. Deocamdată este o plată de test: banii nu se retrag.',
+      },
       summary: 'Comanda ta',
       items: 'Produse',
       sales: 'Promoții',
@@ -174,6 +189,7 @@
         available < 1 ? 'Indisponibil' : `Disponibil doar ${available}`,
       editCart: 'Modifică coșul',
       submit: 'Confirmă comanda',
+      submitPay: 'Spre plată',
       submitting: 'Plasăm comanda…',
       errors: {
         INVALID_DELIVERY: 'Alege modul de primire.',
@@ -191,6 +207,8 @@
       placed:
         'Se pare că această comandă a fost deja plasată. Verifică lista comenzilor înainte de a comanda din nou.',
       orders: 'Comenzile mele',
+      paymentOff:
+        'Plata online nu este disponibilă acum. Alege plata la primire.',
       forbidden:
         'Cererea a fost respinsă deoarece originea nu este de încredere.',
       network:
@@ -216,6 +234,7 @@
   let authRequired = $state(false);
   let loadError = $state('');
   let method = $state<DeliveryMethod>('courier');
+  let payment = $state<'on_delivery' | 'online'>('on_delivery');
   let form = $state({
     warehouseId: '',
     locality: '',
@@ -370,6 +389,7 @@
         ? { postalCode: form.postalCode }
         : {}),
       ...(form.comment.trim() ? { comment: form.comment } : {}),
+      ...(payment === 'online' ? { paymentMethod: 'online' as const } : {}),
     };
     try {
       const result = await api.POST('/api/v1/orders', {
@@ -381,7 +401,11 @@
         signal: AbortSignal.timeout(20000),
       });
       if (!result.error) {
-        window.location.assign(`/${locale}/orders/${result.data.id}/?placed=1`);
+        window.location.assign(
+          result.data.paymentMethod === 'online'
+            ? `/${locale}/orders/${result.data.id}/pay/`
+            : `/${locale}/orders/${result.data.id}/?placed=1`,
+        );
         return;
       }
       const code = result.error.error.code;
@@ -408,6 +432,11 @@
       } else if (code === 'IDEMPOTENCY_CONFLICT') {
         submitError = copy.placed;
         showOrders = true;
+      } else if (code === 'PAYMENT_UNAVAILABLE') {
+        // Магазин выключил онлайн-оплату, пока покупатель заполнял форму.
+        submitError = copy.paymentOff;
+        payment = 'on_delivery';
+        await load();
       } else if (code === 'ORIGIN_REJECTED') {
         submitError = copy.forbidden;
       } else {
@@ -590,10 +619,32 @@
             aria-describedby={describedBy('comment')}></textarea>
         </fieldset>
 
-        <section class="payment" aria-labelledby="checkout-payment">
-          <h2 id="checkout-payment">{copy.payment}</h2>
-          <p>{copy.paymentNote}</p>
-        </section>
+        {#if checkout.onlinePayment}
+          <fieldset>
+            <legend>{copy.payment}</legend>
+            <div class="methods">
+              {#each ['on_delivery', 'online'] as const as option (option)}
+                <label class="method">
+                  <input
+                    type="radio"
+                    name="payment"
+                    value={option}
+                    bind:group={payment}
+                  />
+                  <span>
+                    <strong>{copy.paymentLabels[option]}</strong>
+                    <small>{copy.paymentNotes[option]}</small>
+                  </span>
+                </label>
+              {/each}
+            </div>
+          </fieldset>
+        {:else}
+          <section class="payment" aria-labelledby="checkout-payment">
+            <h2 id="checkout-payment">{copy.payment}</h2>
+            <p>{copy.paymentNote}</p>
+          </section>
+        {/if}
       </div>
 
       <aside class="summary" aria-labelledby="checkout-summary">
@@ -758,7 +809,11 @@
           {/if}
         </div>
         <button class="button honey" class:busy disabled={busy}
-          >{busy ? copy.submitting : copy.submit}</button
+          >{busy
+            ? copy.submitting
+            : payment === 'online' && checkout.onlinePayment
+              ? copy.submitPay
+              : copy.submit}</button
         >
       </aside>
     </form>
