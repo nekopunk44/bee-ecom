@@ -93,8 +93,13 @@ the API start and uploads answer 503.
 - The free API sleeps after 15 minutes without traffic and wakes in about a minute.
   The storefront waits 3–5 seconds for the API, so the first page after a pause may
   show that the catalog is unavailable.
-- The free database expires 30 days after creation. Key Value keeps nothing on disk;
-  the API uses it only for readiness.
+- The free database expires 30 days after creation. Render then suspends it, the
+  API stops at `migration_failed`, and 14 days later the database is deleted. To
+  start again: delete `bee-db` in the dashboard, run a manual sync of the Blueprint
+  (it creates a new `bee-db` and passes the connection to the API), wait until the
+  API applies the migrations and creates the administrator, then run
+  `npm run demo:seed`. Orders and customer accounts are lost; a paid plan keeps
+  them. Key Value keeps nothing on disk; the API uses it only for readiness.
 - The login limit per address relies on `X-Real-IP`, which the local Nginx overwrites.
   Here the proxy chain decides it; the limit per email works as before.
 - The database starts empty: create categories and products in the admin.

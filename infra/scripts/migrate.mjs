@@ -1,6 +1,10 @@
 import { readFile, readdir } from 'node:fs/promises';
 import pg from 'pg';
-import { planMigrations } from './migration-plan.mjs';
+import {
+  MigrationError,
+  describeFailure,
+  planMigrations,
+} from './migration-plan.mjs';
 
 const directory = new URL('../../database/migrations/', import.meta.url);
 const client = new pg.Client({
@@ -8,9 +12,16 @@ const client = new pg.Client({
   statement_timeout: 60000,
 });
 let locked = false;
+// The migration being applied, named in the log when it fails.
+let running;
 try {
   for (const key of ['PGHOST', 'PGDATABASE', 'PGUSER', 'PGPASSWORD']) {
-    if (!process.env[key]) throw new Error(`Missing ${key}`);
+    if (!process.env[key])
+      throw new MigrationError(
+        'missing_setting',
+        { setting: key },
+        `Missing ${key}`,
+      );
   }
   await client.connect();
   // Fixed application-specific key, on the same session used for all migrations.
@@ -33,6 +44,7 @@ try {
   );
   for (const migration of planMigrations(files, rows)) {
     if (migration.applied) continue;
+    running = migration.name;
     await client.query('BEGIN');
     try {
       await client.query(migration.sql);
@@ -48,16 +60,16 @@ try {
           version: migration.name,
         }),
       );
+      running = undefined;
     } catch (error) {
-      await client.query('ROLLBACK');
+      // A lost connection fails the rollback too; the first error is the cause.
+      await client.query('ROLLBACK').catch(() => {});
       throw error;
     }
   }
-} catch {
-  // Database errors may expose connection details or SQL; avoid raw exceptions.
-  console.error(
-    JSON.stringify({ service: 'bee-migrate', event: 'migration_failed' }),
-  );
+} catch (error) {
+  // Never the raw exception: it may expose connection details or SQL.
+  console.error(JSON.stringify(describeFailure(error, running)));
   process.exitCode = 1;
 } finally {
   if (locked)
